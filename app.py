@@ -22,7 +22,7 @@ from plaid_client import PlaidError, call
 
 load_dotenv()
 
-SYNC_EVERY_HOURS = float(os.getenv("SYNC_EVERY_HOURS", "24"))  # 0 turns the schedule off
+SYNC_AT = os.getenv("SYNC_AT", "06:00")  # daily sync time on this PC's clock; empty turns the schedule off
 sync_lock = threading.Lock()
 STATIC = Path(__file__).parent / "static"
 
@@ -240,18 +240,29 @@ def sync_all():
         return results
 
 
+def seconds_until(clock):
+    """Seconds from now until the next time the PC's clock reads `clock` (HH:MM)."""
+    hour, minute = map(int, clock.split(":"))
+    now = datetime.now()
+    nxt = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if nxt <= now:
+        nxt += timedelta(days=1)
+    return (nxt - now).total_seconds()
+
+
 async def scheduled_sync():
+    """Sync once at startup, then every day at SYNC_AT."""
     while True:
         try:
             await asyncio.to_thread(sync_all)
         except Exception as e:
             print("Scheduled sync failed:", e)
-        await asyncio.sleep(SYNC_EVERY_HOURS * 3600)
+        await asyncio.sleep(seconds_until(SYNC_AT))
 
 
 @asynccontextmanager
 async def lifespan(_app):
-    task = asyncio.create_task(scheduled_sync()) if SYNC_EVERY_HOURS > 0 else None
+    task = asyncio.create_task(scheduled_sync()) if SYNC_AT else None
     yield
     if task:
         task.cancel()

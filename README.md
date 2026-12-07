@@ -30,7 +30,7 @@ restart, and connect your real banks.
 Plaid can't send webhooks to a PC without a public URL, so the app pulls instead.
 It calls Plaid's `/transactions/sync` with a saved cursor, which returns only what's new,
 changed or removed since last time. That happens when the app starts, every
-`SYNC_EVERY_HOURS` (default 24) while it's running, and whenever you click **Sync now**.
+day at `SYNC_AT` (default 06:00 on your PC's clock) while it's running, and whenever you click **Sync now**.
 
 ## Files
 
@@ -45,3 +45,27 @@ changed or removed since last time. That happens when the app starts, every
 
 To relabel transactions Plaid gets wrong, copy `static/my-relabels.example.js` to
 `static/my-relabels.js` and edit it. That file stays out of git, like `.env` and `budget.db`.
+
+## Running on a Raspberry Pi
+
+Copy the folder (with your `.env`, `budget.db` and `static/my-relabels.js`) to the Pi, then:
+
+```
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+and run it as a systemd service (`/etc/systemd/system/budget.service`) so it starts on boot:
+
+```
+[Service]
+User=pi
+WorkingDirectory=/home/pi/budget
+Environment=TZ=America/New_York
+ExecStart=/home/pi/budget/.venv/bin/python -m uvicorn app:app --host 0.0.0.0 --port 8000
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`TZ` sets which clock `SYNC_AT` uses. Keep it on your home network: the database holds your bank access tokens.
