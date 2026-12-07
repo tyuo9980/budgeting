@@ -1,0 +1,7 @@
+.env
+budget.db
+budget.db-*
+*.db
+.venv/
+__pycache__/
+static/my-relabels.js

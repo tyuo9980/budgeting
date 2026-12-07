@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budget</title>
+<script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f6f4; --surface: #ffffff; --border: #e4e4e0;
+    --text: #191919; --text-2: #666666; --grid: #ececea;
+    --accent: #257de0; --income: #008a17; --danger: #c42b2c;
+    --other:#a3a3a3;
+    --spent:#b85c5c; --net:#b8963a; --savings:#5b82b5; --flow-in:#4f8a54;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #111111; --surface: #191919; --border: #2c2c2c;
+      --text: #efefef; --text-2: #9c9c9c; --grid: #262626;
+      --accent: #338ced; --income: #0aac23; --danger: #eb6263;
+      --other:#6b6b6b;
+      --spent:#b86a6a; --net:#c2a95e; --savings:#6f93c2; --flow-in:#679c6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 1560px; margin: 0 auto; padding: 20px; }
+  .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .content { min-width: 0; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } #filters { position: static; max-height: none; } }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  h1 { font-size: 20px; margin: 0 auto 0 0; }
+  h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .6; cursor: default; }
+  select { max-width: 240px; }
+  input, select { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+  .muted { color: var(--text-2); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+
+  #banksBox { margin-bottom: 12px; }
+  #banksBox summary { cursor: pointer; }
+  #banks { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .bank { padding: 8px 12px; font-size: 13px; }
+  .bank-head { display: flex; align-items: center; gap: 8px; }
+  .bank-accounts { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 0 22px; }
+  .bank label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .bank .err { color: var(--danger); }
+  .bank button { padding: 0 6px; border: none; }
+  .bank button.invest { border: 1px solid var(--accent); color: var(--accent); padding: 1px 8px; }
+
+  /* Filters sit in a side panel that stays put while the page scrolls. */
+  #filters { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto;
+             display: flex; flex-direction: column; gap: 8px; }
+  #filters input, #filters select { width: 100%; max-width: none; }
+  #filters .field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+  #filters .field input, #filters .field select { color: var(--text); font-size: 14px; }
+  #filters .pair { display: flex; gap: 6px; }
+  #filters .check { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; color: var(--text); font-size: 14px; }
+  #filters .check input { width: auto; margin-top: 3px; }
+
+  #tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .tile .label { color: var(--text-2); font-size: 12px; }
+  .tile .value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  #charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+  @media (max-width: 900px) { #charts { grid-template-columns: 1fr; } }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; }
+  #rules { margin-bottom: 12px; }
+  #rules summary { cursor: pointer; }
+  #rules > button, #ruleForm { margin-top: 10px; }
+  .rule { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .rule .muted { flex: 1; }
+  .rule-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 12px; margin-bottom: 10px; }
+  .rule-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+  .rule-grid input, .rule-grid select { color: var(--text); max-width: none; }
+  .rule-grid label[hidden] { display: none; }
+  .rule-matches { max-height: 220px; overflow-y: auto; margin-top: 4px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; }
+  #rulePreview { font-size: 12px; margin-bottom: 10px; }
+  .card.wide { grid-column: 1 / -1; }
+  .info { position: relative; display: inline-block; color: var(--text-2); font-weight: 400; cursor: help; }
+  .info:hover::after, .info:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.6em; z-index: 10; width: 340px;
+    white-space: pre-line; font-size: 12px; line-height: 1.45; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .25);
+  }
+  .chart-box { position: relative; height: 280px; }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+  th { font-weight: 600; color: var(--text-2); cursor: pointer; user-select: none; white-space: nowrap; }
+  td.num, th.num { text-align: right; }
+  td.date { white-space: nowrap; min-width: 120px; }
+  td.in { color: var(--income); }
+  tbody tr:hover { background: var(--bg); }
+  button.edit { border: none; background: none; padding: 0 4px; color: var(--text-2); opacity: .5; }
+  tr:hover button.edit { opacity: 1; }
+  .pill { font-size: 11px; border: 1px solid var(--border); border-radius: 10px; padding: 0 6px; color: var(--text-2); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  .link { color: var(--accent); cursor: pointer; }
+  .link:hover { text-decoration: underline; }
+  #empty { padding: 40px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Budget</h1>
+    <span id="status" class="muted"></span>
+    <button id="sync">Sync now</button>
+    <button id="connect" class="primary">Connect a bank</button>
+  </header>
+
+  <div class="layout">
+  <aside id="filters" class="card">
+    <h2>Filters</h2>
+    <input id="search" type="search" placeholder="Search merchant or description">
+    <label class="field">Date range
+      <select id="range">
+        <option value="1y" selected>Past year</option>
+        <option value="all">All time</option>
+        <option value="month">This month</option>
+        <option value="lastmonth">Last month</option>
+        <option value="3m">Last 3 months</option>
+        <option value="6m">Last 6 months</option>
+        <option value="ytd">This year</option>
+        <option value="custom">Custom</option>
+      </select>
+    </label>
+    <label class="field">Month <select id="month"><option value="">Pick a month</option></select></label>
+    <label class="field">From <input id="from" type="date"></label>
+    <label class="field">To <input id="to" type="date"></label>
+    <label class="field">Category <select id="category"><option value="">All categories</option></select></label>
+    <label class="field">Kind
+      <select id="kind">
+        <option value="">Spending and income</option>
+        <option value="out">Spending only</option>
+        <option value="in">Income only</option>
+      </select>
+    </label>
+    <div class="field">Amount
+      <div class="pair">
+        <input id="min" class="amount" type="number" placeholder="Min $">
+        <input id="max" class="amount" type="number" placeholder="Max $">
+      </div>
+    </div>
+    <div class="field" title="Counting these would count your spending or income twice">Hide
+      <label class="check"><input id="hideTransfers" type="checkbox" checked> Transfers between your accounts</label>
+      <label class="check"><input id="hideCardPayments" type="checkbox" checked> Credit card payments</label>
+      <label class="check"><input id="hideInvestments" type="checkbox" checked> Investments</label>
+    </div>
+    <button id="reset">Reset</button>
+  </aside>
+
+  <div class="content">
+  <details id="banksBox" class="card" open>
+    <summary><strong>Bank accounts</strong> <span id="banksSummary" class="muted"></span></summary>
+    <div id="banks"></div>
+  </details>
+
+  <details id="rules" class="card">
+    <summary><strong id="rulesTitle">Rules</strong>
+      <span class="muted">change how matching transactions count, like your share of rent or a friend paying you back</span></summary>
+    <div id="ruleList"></div>
+    <button id="ruleAdd">Add a rule</button>
+    <div id="ruleForm" hidden>
+      <div class="rule-grid">
+        <label>Name <input id="ruleName" placeholder="Rent, my 60%"></label>
+        <label>Description or merchant contains <input id="ruleText" placeholder="Landlord name"></label>
+        <label>Account <select id="ruleAccount"></select></label>
+        <label>Category <select id="ruleMatchCategory"></select></label>
+        <label>Direction <select id="ruleDirection">
+          <option value="any">Money in or out</option><option value="out">Money out</option><option value="in">Money in</option>
+        </select></label>
+        <label>Amount at least <input id="ruleMin" type="number" placeholder="any"></label>
+        <label>Amount at most <input id="ruleMax" type="number" placeholder="any"></label>
+        <label>Change the amount by <select id="ruleMode">
+          <option value="percent">Counting a percentage</option><option value="flat">Adding a flat amount</option>
+        </select></label>
+        <label id="rulePercentBox">Count this % <input id="rulePercent" type="number" min="0" max="100"> <span class="muted">0 ignores it</span></label>
+        <label id="ruleFlatBox">Add this amount <input id="ruleFlat" type="number" placeholder="-2000"> <span class="muted">negative makes it smaller</span></label>
+        <label>Move to category <select id="ruleCategory"></select></label>
+      </div>
+      <div id="rulePreview"></div>
+      <button id="ruleSave" class="primary">Save rule</button>
+      <button id="ruleCancel">Cancel</button>
+      <button id="ruleDelete">Delete rule</button>
+    </div>
+  </details>
+
+  <div id="tiles"></div>
+
+  <div id="charts">
+    <div class="card wide">
+      <div class="chart-head"><h2>Net worth <span class="info" tabindex="0" data-tip="Counts
+• Current balance of every connected account
+• Cash and investments add
+• Credit card and loan balances (what you owe) subtract
+• One point per day, from that day&#x27;s last sync
+
+Not counted
+• Days the app didn&#x27;t sync
+• Anything before you started using the app (Plaid has no past balances)
+
+Settings
+• Filters and account checkboxes: don&#x27;t apply
+• Rules: don&#x27;t apply">ⓘ</span> <span id="netWorthTotal"></span></h2>
+        <span id="netWorthParts" class="muted"></span></div>
+      <div class="chart-box" style="height: 200px"><canvas id="netWorth"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-head"><h2>Income, spending and net <span class="info" tabindex="0" data-tip="Counts
+• Income: pay, 401(k) contributions, stock vests after tax withholding, dividends, interest
+• Spending: money out, after your rules, minus refunds in that category
+• Money friends paid back, if a rule moved it into a spending category, lowers spending
+• Net: income minus spending, per month
+
+Not counted
+• Transfers between your accounts, including Venmo and Zelle
+• Credit card payments
+• Investment moves and trades
+
+Settings
+• Filters, account checkboxes and Hide checkboxes: apply
+• Rules: apply">ⓘ</span></h2><span class="muted">per month</span></div>
+      <div class="chart-box"><canvas id="overTime"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-head"><h2>Cumulative savings <span class="info" tabindex="0" data-tip="Counts
+• Checking, savings and credit card transactions, at the amount the bank reported
+• Venmo and Zelle with other people, ATM cash, statement credits
+• 401(k) contributions
+• Stock vests, only the shares you keep after tax
+• Line: running total. Bars: each month
+
+Not counted
+• Credit card payments
+• Moves between your own accounts (e.g. savings to a brokerage or checking)
+• Activity inside brokerage accounts
+
+Settings
+• Date, search and account filters: apply
+• Hide checkboxes: don&#x27;t apply
+• Rules: don&#x27;t apply">ⓘ</span></h2><span class="muted">cash, cards, 401(k) and vested stock</span></div>
+      <div class="chart-box"><canvas id="savings"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-head"><h2>Spending by category <span class="info" tabindex="0" data-tip="Counts
+• Money out, grouped by category
+• Each bar split by subcategory
+• Amounts after your rules (e.g. 60% of rent, half of groceries)
+
+Not counted
+• Money in
+• Transfers, card payments and investments, if hidden
+
+Settings
+• Filters, account checkboxes and Hide checkboxes: apply
+• Rules: apply">ⓘ</span></h2><span class="muted">split by subcategory · click a bar to filter</span></div>
+      <div class="chart-box"><canvas id="byCategory"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-head"><h2>Top subcategories <span class="info" tabindex="0" data-tip="Counts
+• The 10 subcategories with the most spending
+• Colored by their category
+• Amounts after your rules
+
+Not counted
+• Money in
+• Smaller subcategories
+• Transfers, card payments and investments, if hidden
+
+Settings
+• Filters, account checkboxes and Hide checkboxes: apply
+• Rules: apply">ⓘ</span></h2><span class="muted">colored by category · click a bar to filter</span></div>
+      <div class="chart-box"><canvas id="bySubcategory"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-head"><h2>Income by category <span class="info" tabindex="0" data-tip="Counts
+• Pay, 401(k) contributions, stock vests after tax withholding
+• Dividends and interest
+
+Not counted
+• Refunds and returns (they lower spending in their category instead)
+• Money friends paid back that a rule moved into a spending category (it lowers spending instead)
+• Transfers, card payments and investments, if hidden
+
+Settings
+• Filters, account checkboxes and Hide checkboxes: apply
+• Rules: apply">ⓘ</span></h2><span class="muted">split by subcategory · click a bar to filter</span></div>
+      <div class="chart-box"><canvas id="incomeByCategory"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chart-head"><h2>Categories by month <span class="info" tabindex="0" data-tip="Counts
+• Spending per month, stacked by category
+• The 8 biggest categories get their own color; the rest are Other
+• Amounts after your rules
+
+Not counted
+• Money in
+• Transfers, card payments and investments, if hidden
+
+Settings
+• Filters, account checkboxes and Hide checkboxes: apply
+• Rules: apply">ⓘ</span></h2></div>
+      <div class="chart-box"><canvas id="categoryTrend"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="chart-head"><h2>Transactions</h2><span id="count" class="muted"></span></div>
+    <table>
+      <thead><tr>
+        <th data-sort="date">Date</th>
+        <th data-sort="merchant">Merchant</th>
+        <th data-sort="category">Category</th>
+        <th data-sort="accountName">Account</th>
+        <th data-sort="amount" class="num">Amount</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="empty" class="muted" hidden></div>
+  </div>
+  </div>
+  </div>
+</main>
+<script src="/static/my-relabels.js" onerror="void 0"></script>
+<script src="/static/app.js"></script>
+<script src="/static/rules.js"></script>
+</body>
+</html>
