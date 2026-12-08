@@ -31,8 +31,14 @@
   .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 12px; align-items: start; }
   .content { min-width: 0; }
   @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } #filters { position: static; max-height: none; } }
-  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  h1 { font-size: 20px; margin: 0 auto 0 0; }
+  h1 { font-size: 20px; margin: 0; }
+  .side-head { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+  .side-buttons { display: flex; gap: 6px; }
+  .side-buttons > * { flex: 1; text-align: center; }
+  #status { font-size: 12px; }
+  #status:empty { display: none; }
+  #filterControls { display: flex; flex-direction: column; gap: 8px; }
+  #filterControls[hidden] { display: none; }
   h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
   button, input, select { font: inherit; color: inherit; }
   button { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
@@ -44,7 +50,7 @@
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
 
   a.button { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; color: inherit; text-decoration: none; }
-  #settingsPage { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  #settingsPage { display: flex; flex-direction: column; gap: 12px; }
   #settingsPage[hidden] { display: none; }
   #dashboard[hidden] { display: none; }
   #settingsPage p { margin: 0 0 10px; }
@@ -142,15 +148,18 @@
 </head>
 <body>
 <main>
-  <header>
-    <h1>Budget</h1>
-    <span id="status" class="muted"></span>
-    <button id="sync">Sync now</button>
-    <a id="settingsLink" class="button" href="#settings">Settings</a>
-  </header>
 
-  <div id="dashboard" class="layout">
+  <div class="layout">
   <aside id="filters" class="card">
+    <div class="side-head">
+      <h1>Budget</h1>
+      <div class="side-buttons">
+        <button id="sync">Sync now</button>
+        <a id="settingsLink" class="button" href="#settings">Settings</a>
+      </div>
+      <span id="status" class="muted"></span>
+    </div>
+    <div id="filterControls">
     <h2>Filters</h2>
     <input id="search" type="search" placeholder="Search merchant or description">
     <label class="field">Date range
@@ -188,9 +197,11 @@
       <label class="check"><input id="hideInvestments" type="checkbox" checked> Investments</label>
     </div>
     <button id="reset">Reset</button>
+    </div>
   </aside>
 
   <div class="content">
+  <div id="dashboard">
   <details id="budgetsBox" class="card" open>
     <summary><strong>Budgets</strong> <span class="muted">· <span id="budgetsMonth"></span> ·</span> <span id="budgetsSummary" class="muted"></span></summary>
     <div id="budgetList"></div>
@@ -356,7 +367,6 @@ Settings
     </div>
   </div>
   </div>
-  </div>
 
   <div id="settingsPage" hidden>
   <section id="banksBox" class="card">
@@ -408,7 +418,8 @@ Settings
       <button id="ruleDelete">Delete rule</button>
     </div>
   </section>
-
+  </div>
+  </div>
   </div>
 </main>
 <script src="/static/my-relabels.js" onerror="void 0"></script>

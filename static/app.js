@@ -870,6 +870,7 @@ function showPage() {
   const settings = location.hash === "#settings";
   $("dashboard").hidden = settings;
   $("settingsPage").hidden = !settings;
+  $("filterControls").hidden = settings;
   $("settingsLink").textContent = settings ? "← Dashboard" : "Settings";
   $("settingsLink").href = settings ? "#" : "#settings";
   window.scrollTo(0, 0);
