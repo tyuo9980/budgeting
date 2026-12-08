@@ -865,14 +865,19 @@ $("reset").onclick = () => {
   for (const id of Object.keys(HIDE)) $(id).checked = true;
   render();
 };
-// Settings (bank accounts, budgets, rules) is its own page at #settings.
+// Settings is its own page, with a tab in the sidebar for each section: #settings/banks,
+// #settings/budgets and #settings/rules (plain #settings opens bank accounts).
 function showPage() {
-  const settings = location.hash === "#settings";
+  const [page, tab = "banks"] = location.hash.slice(1).split("/");
+  const settings = page === "settings";
   $("dashboard").hidden = settings;
   $("settingsPage").hidden = !settings;
   $("filterControls").hidden = settings;
+  $("settingsTabs").hidden = !settings;
+  for (const el of document.querySelectorAll("#settingsPage section[data-tab]")) el.hidden = el.dataset.tab !== tab;
+  for (const a of document.querySelectorAll("#settingsTabs a")) a.classList.toggle("active", a.dataset.tab === tab);
   $("settingsLink").textContent = settings ? "← Dashboard" : "Settings";
-  $("settingsLink").href = settings ? "#" : "#settings";
+  $("settingsLink").href = settings ? "#" : "#settings/banks";
   window.scrollTo(0, 0);
   if (!settings && load.done) render();  // charts drawn while hidden need redrawing at their real size
 }
