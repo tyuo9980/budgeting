@@ -75,12 +75,10 @@ async function load() {
   applyRules();
   renderBanks(items, accts);
   renderRules();
-  fillSelect($("category"), "All categories", [...new Set(transactions.map((t) => t.category))].sort());
-  fillSubcategories();
+  fillCategories();
   fillSelect($("month"), "Pick a month", [...new Set(transactions.map((t) => monthOf(t.date)))].sort().reverse()
     .map((m) => [m, new Date(m + "-01T00:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })]));
   if (!load.done) applyFilterState(new URLSearchParams(location.search));  // first load: filters from the address
-  fillSubcategories();
   load.done = true;
   render();
 }
@@ -88,7 +86,7 @@ async function load() {
 // ---------- Back button ----------
 // The filters live in the address (e.g. ?range=3m&category=Travel), so Back and Forward step
 // through what you looked at, and a bookmark reopens the same view.
-const TEXT_FILTERS = ["search", "range", "month", "from", "to", "category", "subcategory", "kind", "min", "max"];
+const TEXT_FILTERS = ["search", "range", "month", "from", "to", "category", "kind", "min", "max"];
 const TYPED_FILTERS = ["search", "min", "max"];  // typing replaces the last step instead of adding one per key
 
 function filterState() {
@@ -217,13 +215,16 @@ function fillSelect(select, allLabel, options) {
   select.value = current;
 }
 
-// Subcategories of the category picked (or of every category), "Other" for none.
-// A subcategory the new category doesn't have goes back to All.
+// One picker for both: each category, then its subcategories indented under it.
+// A category's value is its name; a subcategory's is "Category|Subcategory" ("Other" for none).
 const subOf = (t) => t.subcategory || "Other";
-function fillSubcategories() {
-  const cat = $("category").value;
-  fillSelect($("subcategory"), "All subcategories",
-    [...new Set(transactions.filter((t) => !cat || t.category === cat).map(subOf))].sort());
+function fillCategories() {
+  const select = $("category"), current = select.value, subs = {};
+  for (const t of transactions) (subs[t.category] ??= new Set()).add(subOf(t));
+  const option = (value, label) => `<option value="${escape(value)}">${label}</option>`;
+  select.innerHTML = option("", "All categories") + Object.keys(subs).sort().map((c) => option(c, escape(c)) +
+    [...subs[c]].sort().map((sub) => option(c + "|" + sub, "&nbsp;&nbsp;&nbsp;&nbsp;" + escape(sub))).join("")).join("");
+  select.value = current;
 }
 
 function assignCategoryColors(rows) {
@@ -320,7 +321,7 @@ function dateRange() {
 function filtered({ keepTransfers = false } = {}) {
   const [from, to] = dateRange();
   const q = $("search").value.trim().toLowerCase();
-  const cat = $("category").value, sub = $("subcategory").value, kind = $("kind").value;
+  const [cat, sub] = $("category").value.split("|"), kind = $("kind").value;
   const min = $("min").value === "" ? null : +$("min").value;
   const max = $("max").value === "" ? null : +$("max").value;
   const hidden = keepTransfers ? [] : Object.keys(HIDE).filter((id) => $(id).checked).map((id) => HIDE[id]);
@@ -336,7 +337,6 @@ function filtered({ keepTransfers = false } = {}) {
 // ---------- Rendering ----------
 
 function render() {
-  fillSubcategories();
   saveFilterState();
   const rows = filtered();
   assignCategoryColors(rows);
@@ -508,7 +508,7 @@ function renderCharts(rows) {
   const bySub = Object.entries(sumBy(spending, key)).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const subLabel = ([k]) => k.split("|")[1];
   draw("bySubcategory", horizontalBar(bySub.map((e) => [subLabel(e), e[1]]),
-    (_label, i) => { [$("category").value] = bySub[i][0].split("|"); fillSubcategories(); $("subcategory").value = subLabel(bySub[i]); render(); },
+    (_label, i) => { $("category").value = bySub[i][0]; render(); },
     bySub.map(([k]) => colorOf(k.split("|")[0]))));
 }
 
@@ -807,7 +807,7 @@ document.querySelector("thead").onclick = (e) => {
   sort = { key, dir: sort.key === key ? -sort.dir : key === "date" || key === "amount" ? -1 : 1 };
   render();
 };
-for (const id of ["search", "category", "subcategory", "kind", "min", "max", ...Object.keys(HIDE)]) $(id).oninput = render;
+for (const id of ["search", "category", "kind", "min", "max", ...Object.keys(HIDE)]) $(id).oninput = render;
 $("tableSearch").oninput = () => renderTable(filtered());
 // Previous / Next, above and below the table. From the bottom ones, scroll back up to the top of the table.
 for (const button of document.querySelectorAll("[data-page]")) button.onclick = () => {
@@ -832,7 +832,7 @@ $("month").oninput = () => {
   render();
 };
 $("reset").onclick = () => {
-  for (const id of ["search", "category", "subcategory", "kind", "min", "max", "from", "to"]) $(id).value = "";
+  for (const id of ["search", "category", "kind", "min", "max", "from", "to"]) $(id).value = "";
   $("range").value = "1y";
   $("month").value = "";
   showRangeDates();
