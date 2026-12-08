@@ -6,6 +6,9 @@ let accounts = {};       // account_id -> account
 let balances = [];       // every sync's account balances, oldest first
 let categoryColor = {};  // category -> hue, reassigned for the categories in view
 let sort = { key: "date", dir: -1 };
+const PAGE_SIZE = 100;
+let page = 0;            // transactions table page, counted from 0
+let pageKey = "";        // filters, table search and sort the page was picked under
 // Accounts you unticked. Saved in the browser, so new accounts start ticked.
 let hiddenAccounts = new Set(JSON.parse(localStorage.getItem("hiddenAccounts") || "[]"));
 const charts = {};
@@ -644,8 +647,17 @@ function renderTable(rows) {
   const { key, dir } = sort;
   const value = (t) => (key === "amount" ? t.amount : key === "date" ? t.date + (t.datetime ? localTime(t.datetime, "sort") : "") : String(t[key] ?? "").toLowerCase());
   rows = [...rows].sort((a, b) => (value(a) > value(b) ? 1 : value(a) < value(b) ? -1 : 0) * dir);
-  const LIMIT = 1000;
-  $("rows").innerHTML = rows.slice(0, LIMIT).map((t) => `
+  // The search above the table narrows only the table; the charts and tiles keep using the filters.
+  const q = $("tableSearch").value.trim().toLowerCase();
+  if (q) rows = rows.filter((t) => [t.merchant, t.name, t.category, t.subcategory, t.accountName, money(Math.abs(t.amount)), Math.abs(t.amount).toFixed(2)]
+    .some((v) => String(v ?? "").toLowerCase().includes(q)));
+  // Back to the first page when what's listed changes; stay put when a row is edited.
+  const listKey = filterState() + "|" + q + "|" + key + dir;
+  if (listKey !== pageKey) { page = 0; pageKey = listKey; }
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  page = Math.min(page, pages - 1);
+  const start = page * PAGE_SIZE;
+  $("rows").innerHTML = rows.slice(start, start + PAGE_SIZE).map((t) => `
     <tr>
       <td class="date">${t.date}${t.datetime ? `<div class="muted">${localTime(t.datetime)}</div>` : ""}</td>
       <td><span class="link" data-merchant="${escape(t.merchant)}">${escape(t.merchant)}</span>
@@ -660,9 +672,13 @@ function renderTable(rows) {
       <td class="num ${t.amount < 0 ? "in" : ""}">${t.amount < 0 ? "+" + money(-t.amount) : money(t.amount)}
         ${t.rule ? `<div class="muted" title="Changed by the rule '${escape(t.rule)}'"><s>${t.plaid.amount < 0 ? "+" + money(-t.plaid.amount) : money(t.plaid.amount)}</s> · ${escape(t.rule)}</div>` : ""}</td>
     </tr>`).join("");
-  $("count").textContent = rows.length > LIMIT ? `showing ${LIMIT} of ${rows.length}` : `${rows.length} shown`;
+  $("count").textContent = rows.length > PAGE_SIZE ? `${start + 1}–${Math.min(start + PAGE_SIZE, rows.length)} of ${rows.length}` : `${rows.length} shown`;
+  $("pager").hidden = pages <= 1;
+  $("pageInfo").textContent = `Page ${page + 1} of ${pages}`;
+  $("prevPage").disabled = page === 0;
+  $("nextPage").disabled = page >= pages - 1;
   $("empty").hidden = rows.length > 0;
-  $("empty").textContent = transactions.length ? "No transactions match these filters." : "No transactions yet. Connect a bank, then click Sync now.";
+  $("empty").textContent = transactions.length ? (q ? "No transactions match this search." : "No transactions match these filters.") : "No transactions yet. Connect a bank, then click Sync now.";
   document.querySelectorAll("th[data-sort]").forEach((th) => {
     th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === key ? (dir > 0 ? " ▲" : " ▼") : "");
   });
@@ -778,6 +794,14 @@ document.querySelector("thead").onclick = (e) => {
   render();
 };
 for (const id of ["search", "category", "kind", "min", "max", ...Object.keys(HIDE)]) $(id).oninput = render;
+$("tableSearch").oninput = () => renderTable(filtered());
+function turnPage(by) {
+  page += by;
+  renderTable(filtered());
+  document.querySelector("#rows").closest(".card").scrollIntoView({ behavior: "smooth" });
+}
+$("prevPage").onclick = () => turnPage(-1);
+$("nextPage").onclick = () => turnPage(1);
 function showRangeDates() {
   const [from, to] = dateRange();
   if ($("range").value !== "custom") { $("from").value = from; $("to").value = to; }
