@@ -106,9 +106,11 @@
   .link { color: var(--accent); cursor: pointer; }
   .link:hover { text-decoration: underline; }
   #empty { padding: 40px; text-align: center; }
-  #tableSearch { width: 100%; max-width: none; margin: 8px 0; }
-  #pager { display: flex; justify-content: center; align-items: center; gap: 12px; padding-top: 12px; }
-  #pager[hidden] { display: none; }
+  .table-bar { display: flex; align-items: center; gap: 12px; margin: 8px 0; flex-wrap: wrap; }
+  #tableSearch { flex: 1; min-width: 220px; max-width: none; }
+  .pager { display: flex; justify-content: center; align-items: center; gap: 10px; white-space: nowrap; }
+  .pager.bottom { padding-top: 12px; }
+  .pager[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -319,7 +321,14 @@ Settings
 
   <div class="card">
     <div class="chart-head"><h2>Transactions</h2><span id="count" class="muted"></span></div>
-    <input id="tableSearch" type="search" placeholder="Search these transactions: merchant, description, category, account or amount">
+    <div class="table-bar">
+      <input id="tableSearch" type="search" placeholder="Search merchant, category, account or amount">
+      <div class="pager">
+        <button data-page="-1" title="Previous page">‹ Previous</button>
+        <span class="pageInfo muted"></span>
+        <button data-page="1" title="Next page">Next ›</button>
+      </div>
+    </div>
     <table>
       <thead><tr>
         <th data-sort="date">Date</th>
@@ -331,10 +340,10 @@ Settings
       <tbody id="rows"></tbody>
     </table>
     <div id="empty" class="muted" hidden></div>
-    <div id="pager" hidden>
-      <button id="prevPage">‹ Previous</button>
-      <span id="pageInfo" class="muted"></span>
-      <button id="nextPage">Next ›</button>
+    <div class="pager bottom">
+      <button data-page="-1" title="Previous page">‹ Previous</button>
+      <span class="pageInfo muted"></span>
+      <button data-page="1" title="Next page">Next ›</button>
     </div>
   </div>
   </div>

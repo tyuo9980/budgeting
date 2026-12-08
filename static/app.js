@@ -6,7 +6,7 @@ let accounts = {};       // account_id -> account
 let balances = [];       // every sync's account balances, oldest first
 let categoryColor = {};  // category -> hue, reassigned for the categories in view
 let sort = { key: "date", dir: -1 };
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 50;
 let page = 0;            // transactions table page, counted from 0
 let pageKey = "";        // filters, table search and sort the page was picked under
 // Accounts you unticked. Saved in the browser, so new accounts start ticked.
@@ -685,10 +685,12 @@ function renderTable(rows) {
         ${t.rule ? `<div class="muted" title="Changed by the rule '${escape(t.rule)}'"><s>${t.plaid.amount < 0 ? "+" + money(-t.plaid.amount) : money(t.plaid.amount)}</s> · ${escape(t.rule)}</div>` : ""}</td>
     </tr>`).join("");
   $("count").textContent = rows.length > PAGE_SIZE ? `${start + 1}–${Math.min(start + PAGE_SIZE, rows.length)} of ${rows.length}` : `${rows.length} shown`;
-  $("pager").hidden = pages <= 1;
-  $("pageInfo").textContent = `Page ${page + 1} of ${pages}`;
-  $("prevPage").disabled = page === 0;
-  $("nextPage").disabled = page >= pages - 1;
+  for (const pager of document.querySelectorAll(".pager")) {
+    pager.hidden = pages <= 1;
+    pager.querySelector(".pageInfo").textContent = `Page ${page + 1} of ${pages}`;
+    pager.querySelector('[data-page="-1"]').disabled = page === 0;
+    pager.querySelector('[data-page="1"]').disabled = page >= pages - 1;
+  }
   $("empty").hidden = rows.length > 0;
   $("empty").textContent = transactions.length ? (q ? "No transactions match this search." : "No transactions match these filters.") : "No transactions yet. Connect a bank, then click Sync now.";
   document.querySelectorAll("th[data-sort]").forEach((th) => {
@@ -807,13 +809,12 @@ document.querySelector("thead").onclick = (e) => {
 };
 for (const id of ["search", "category", "subcategory", "kind", "min", "max", ...Object.keys(HIDE)]) $(id).oninput = render;
 $("tableSearch").oninput = () => renderTable(filtered());
-function turnPage(by) {
-  page += by;
+// Previous / Next, above and below the table. From the bottom ones, scroll back up to the top of the table.
+for (const button of document.querySelectorAll("[data-page]")) button.onclick = () => {
+  page += +button.dataset.page;
   renderTable(filtered());
-  document.querySelector("#rows").closest(".card").scrollIntoView({ behavior: "smooth" });
-}
-$("prevPage").onclick = () => turnPage(-1);
-$("nextPage").onclick = () => turnPage(1);
+  if (button.closest(".bottom")) $("tableSearch").scrollIntoView({ behavior: "smooth", block: "center" });
+};
 function showRangeDates() {
   const [from, to] = dateRange();
   if ($("range").value !== "custom") { $("from").value = from; $("to").value = to; }
