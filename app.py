@@ -442,10 +442,38 @@ def holdings_with_overrides():
     return out
 
 
+def retirement_rows():
+    entered = (db.get_doc("settings", "investments") or {}).get("contributions") or {}
+    accounts = {a["id"]: a for a in db.all_docs("accounts")}
+    return investments.retirement(holdings_with_overrides(), accounts, db.all_docs("transactions"), entered)
+
+
+def holdings_with_contributions():
+    """Holdings, where a 401(k)/IRA with no broker basis uses what went into it (yours plus match) as its basis,
+    split across the account's holdings by value."""
+    rows = [r for r in retirement_rows() if r.get("put_in")]
+    put_in = {r["account_id"]: r["put_in"] for r in rows}
+    sp500 = {r["account_id"]: r.get("sp500_value") for r in rows}
+    hs = holdings_with_overrides()
+    invested = {}
+    for h in hs:
+        if h["account_id"] in put_in and not h.get("cash_equivalent") and h.get("type") != "cash":
+            invested[h["account_id"]] = invested.get(h["account_id"], 0) + (h.get("value") or 0)
+    out = []
+    for h in hs:
+        acct = h["account_id"]
+        if h.get("cost_basis") is None and invested.get(acct) and not h.get("cash_equivalent") and h.get("type") != "cash":
+            share = (h.get("value") or 0) / invested[acct]
+            h = {**h, "cost_basis": put_in[acct] * share, "basis_from_contributions": True,
+                 "contributions_sp500_value": sp500[acct] * share if sp500.get(acct) else None}
+        out.append(h)
+    return out
+
+
 @app.get("/api/investments")
 def investment_summary():
     """Holdings with their estimated tax lots, sales in taxable accounts, and buys in the last 30 days."""
-    return investments.analyze(holdings_with_overrides(), db.all_docs("transactions"))
+    return investments.analyze(holdings_with_contributions(), db.all_docs("transactions"))
 
 
 @app.get("/api/investments/history")
@@ -457,9 +485,7 @@ def investment_history():
 @app.get("/api/investments/retirement")
 def retirement_growth():
     """Each 401(k)/IRA's growth: value minus contributions (Plaid's, plus earlier years you entered)."""
-    entered = (db.get_doc("settings", "investments") or {}).get("contributions") or {}
-    accounts = {a["id"]: a for a in db.all_docs("accounts")}
-    return investments.retirement(holdings_with_overrides(), accounts, db.all_docs("transactions"), entered)
+    return retirement_rows()
 
 
 @app.get("/api/settings/{key}")

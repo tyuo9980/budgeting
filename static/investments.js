@@ -215,7 +215,8 @@ function holdingRow(h, total) {
   const lots = h.lots || [];
   const stValue = lots.filter((l) => taxTerm(l) === "short").reduce((s, l) => s + l.value, 0);
   const dated = lots.filter((l) => l.sp500_value != null);
-  const vsSp = dated.length ? dated.reduce((s, l) => s + l.value - l.sp500_value, 0) : null;
+  const vsSp = h.contributions_sp500_value != null ? h.value - h.contributions_sp500_value
+    : dated.length ? dated.reduce((s, l) => s + l.value - l.sp500_value, 0) : null;
   return { h, label: holdingLabel(h).toLowerCase(), account: acctLabel(h).toLowerCase(), quantity: h.quantity, value: h.value,
     weight: h.value / total, cost: cost ?? -Infinity, growth: growth ?? -Infinity, growthPct: cost ? growth / cost : -Infinity, costShown: cost, growthShown: growth,
     split: h.value ? stValue / h.value : 0, stValue, vsSp: vsSp ?? -Infinity, vsSpValue: vsSp, datedShares: dated.reduce((s, l) => s + l.qty, 0) };
@@ -252,11 +253,11 @@ function renderHoldings() {
       <td class="num">${isCash ? "" : shares(h.quantity)}</td>
       <td class="num">${dollars(h.value)}</td>
       <td class="num muted">${(r.weight * 100).toFixed(1)}%</td>
-      <td class="num" title="${rsu ? "RSUs: their value on each vest day, which was taxed as pay" : ""}">${isCash ? "" : cost == null ? '<span class="muted">unknown</span>' : (h.basis_from_you ? "✎ " : "") + dollars(cost)}${editCost}${rsu && cost != null ? '<div class="muted" style="font-size:11px">value at vest</div>' : ""}${partial}</td>
+      <td class="num" title="${rsu ? "RSUs: their value on each vest day, which was taxed as pay" : ""}">${isCash ? "" : cost == null ? '<span class="muted">unknown</span>' : (h.basis_from_you ? "✎ " : "") + dollars(cost)}${editCost}${rsu && cost != null ? '<div class="muted" style="font-size:11px">value at vest</div>' : ""}${h.basis_from_contributions ? '<div class="muted" style="font-size:11px">put in, with match</div>' : ""}${partial}</td>
       <td class="num">${isCash ? "" : gl(growth)}</td>
       <td class="num">${isCash || !cost ? "" : gl(growth / cost, pctText)}</td>
       <td>${split}</td>
-      <td class="num" title="${r.vsSpValue != null ? `For the ${shares(r.datedShares)} shares bought in the last 2 years: their value minus what the same money in the S&P 500 would be worth` : ""}">${r.vsSpValue != null ? gl(r.vsSpValue) : ""}</td>
+      <td class="num" title="${h.contributions_sp500_value != null ? "Value minus what every contribution would be worth in the S&P 500" : r.vsSpValue != null ? `For the ${shares(r.datedShares)} shares bought in the last 2 years: their value minus what the same money in the S&P 500 would be worth` : ""}">${r.vsSpValue != null ? gl(r.vsSpValue) : ""}</td>
     </tr>`;
   }).join("");
 }
