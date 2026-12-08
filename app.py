@@ -335,7 +335,7 @@ async def plaid_error(_request, e):
 def create_link_token(item_id: str | None = None):
     """A token to connect a new bank, or with item_id, to ask an existing bank for investment data."""
     args = dict(
-        client_name="My Budget",
+        client_name="FinPlan",
         user={"client_user_id": "me"},
         country_codes=os.getenv("PLAID_COUNTRY_CODES", "US,CA").split(","),
         language="en",

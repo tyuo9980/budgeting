@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Budget</title>
+<title>FinPlan</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <style>
@@ -32,6 +33,8 @@
   .content { min-width: 0; }
   @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } #filters { position: static; max-height: none; } }
   h1 { font-size: 20px; margin: 0; }
+  h1.brand { display: flex; align-items: center; gap: 8px; }
+  h1.brand svg { width: 26px; height: 26px; flex: none; }
   .side-head { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
   .side-buttons { display: flex; gap: 6px; }
   .side-buttons button { flex: 1; white-space: nowrap; padding: 6px 8px; }
@@ -43,10 +46,12 @@
   #pageNav, #settingsTabs { display: flex; flex-direction: column; gap: 2px; }
   #pageNav { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
   #settingsTabs[hidden] { display: none; }
-  #settingsTabs a { padding-left: 22px; font-size: 13px; }
+
   #pageNav a { padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
   #pageNav a:hover { background: var(--bg); }
   #pageNav a.active { background: var(--bg); color: var(--accent); font-weight: 600; }
+  #pageNav #settingsTabs { margin: 0 0 4px 16px; padding-left: 8px; border-left: 1px solid var(--border); }
+  #pageNav #settingsTabs a { padding: 5px 10px; font-size: 13px; }
   .page[hidden] { display: none; }
   .page p { margin: 0 0 10px; }
   #settingsPage section[hidden] { display: none; }
@@ -204,6 +209,19 @@
   .warn-box { border-left: 3px solid var(--danger); padding: 6px 10px; margin: 8px 0; font-size: 13px; background: var(--bg); }
   .bar-split { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--grid); min-width: 60px; }
   .bar-split .s { background: var(--net); } .bar-split .l { background: var(--income); }
+  .brk { margin: 6px 0 14px; }
+  .brk-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 10px; }
+  .brk-row .name { font-size: 12px; color: var(--text-2); }
+  .brk-track { position: relative; height: 34px; border-radius: 4px; overflow: hidden; background: var(--grid); }
+  .brk-zone { position: absolute; top: 0; bottom: 0; border-right: 1px solid var(--surface); font-size: 11px; color: var(--text-2);
+    padding: 2px 4px; white-space: nowrap; overflow: hidden; }
+  .brk-fill { position: absolute; bottom: 0; height: 12px; }
+  .brk-fill.ord { background: var(--savings); } .brk-fill.ltd { background: var(--income); }
+  .brk-fill.plan { background: repeating-linear-gradient(45deg, var(--net) 0 4px, transparent 4px 7px); }
+  .brk-axis { position: relative; height: 14px; font-size: 10px; color: var(--text-2); margin-left: 130px; }
+  .brk-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .brk-legend { font-size: 12px; color: var(--text-2); display: flex; gap: 14px; flex-wrap: wrap; }
+  .brk-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   .scroll-x { overflow-x: auto; }
 </style>
 </head>
@@ -213,7 +231,9 @@
   <div class="layout">
   <aside id="filters" class="card">
     <div class="side-head">
-      <h1>Budget</h1>
+      <h1 class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--accent)"/>
+        <path d="M12 44 C22 38 32 24 48 10 C41 22 40 34 50 44 Z" fill="#fff"/>
+        <path d="M8 50 q6 -4 12 0 t12 0 t12 0 t12 0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg>FinPlan</h1>
       <div class="side-buttons">
         <button id="sync">Sync now</button>
         <button id="reset" title="Clear every filter">Reset filters</button>
@@ -221,16 +241,16 @@
       <span id="status" class="muted"></span>
     </div>
     <nav id="pageNav">
-      <a href="#" data-page="">Dashboard</a>
-      <a href="#compare" data-page="compare">Month over month</a>
-      <a href="#recurring" data-page="recurring">Recurring charges</a>
+      <a href="#" data-page="">Cash flow</a>
       <a href="#investments" data-page="investments">Investments</a>
-      <a href="#settings/banks" data-page="settings">Settings</a>
+      <a href="#taxes" data-page="taxes">Tax planning</a>
+      <a href="#settings" data-page="settings">Settings</a>
       <div id="settingsTabs" hidden>
         <a href="#settings/banks" data-tab="banks">Bank accounts</a>
         <a href="#settings/budgets" data-tab="budgets">Budgets</a>
         <a href="#settings/merchants" data-tab="merchants">Merchant categories</a>
         <a href="#settings/rules" data-tab="rules">Rules</a>
+        <a href="#settings/taxes" data-tab="taxes">Taxes</a>
       </div>
     </nav>
     <div id="filterControls">
@@ -411,7 +431,9 @@ Settings
   </div>
 
   <div class="card">
-    <div class="chart-head"><h2>Transactions</h2><span id="count" class="muted"></span></div>
+    <div class="chart-head"><div class="seg" id="txTabs"><button data-tab="list" class="on">Transactions</button><button data-tab="compare">Month over month</button><button data-tab="recurring">Recurring charges</button></div>
+      <span class="muted"><span id="count" data-for="list"></span><span id="compareSummary" data-for="compare"></span><span id="recurringSummary" data-for="recurring"></span></span></div>
+    <div id="txPane-list">
     <div class="table-bar">
       <input id="tableSearch" type="search" placeholder="Search merchant, category, account or amount">
       <div class="pager">
@@ -437,12 +459,8 @@ Settings
       <span class="pageInfo muted"></span>
       <button data-page="1" title="Next page">Next ›</button>
     </div>
-  </div>
-  </div>
-
-  <div id="comparePage" class="page" hidden>
-  <section id="compareBox" class="card">
-    <h2>Month over month <span id="compareSummary" class="muted"></span></h2>
+    </div>
+    <div id="txPane-compare" hidden>
     <p class="muted">Spending by category next to the month before, biggest increases first. A change of 25% and $50 or more is marked.
       For the month in progress it compares the same days of last month. Click a category to see its transactions.</p>
     <div class="compare-bar">
@@ -454,12 +472,8 @@ Settings
       <tbody id="compareRows"></tbody>
       <tfoot><tr id="compareTotal"></tr></tfoot>
     </table>
-  </section>
-  </div>
-
-  <div id="recurringPage" class="page" hidden>
-  <section id="recurringBox" class="card">
-    <h2>Recurring charges <span id="recurringSummary" class="muted"></span></h2>
+    </div>
+    <div id="recurringBox" hidden>
     <p class="muted">Charges that repeat on a schedule at a steady price. Highlighted ones started recently or recently changed price.
       Click a merchant to see its charges.</p>
     <div>
@@ -469,8 +483,11 @@ Settings
       </table>
     </div>
     <div id="recurringEmpty" class="muted" hidden>No recurring charges found yet.</div>
-  </section>
+    </div>
   </div>
+  </div>
+
+
 
 
   <div id="investmentsPage" class="page" hidden>
@@ -517,13 +534,46 @@ It's price growth only, so it shows how your picks did, not your deposits or tra
     </section>
 
     <section class="card">
-      <h2>Tax rates <span class="muted">used for every estimate on this page</span></h2>
+      <div class="chart-head"><h2>Net worth projection <span id="projTotal" class="muted"></span></h2></div>
       <div class="inline-form">
-        <label>Short-term rate % <input id="rateShort" type="number" step="0.1"></label>
-        <label>Long-term rate % <input id="rateLong" type="number" step="0.1"></label>
-        <label>401(k)/IRA withdrawals % <input id="rateRetire" type="number" step="0.1"></label>
-        <span class="muted" style="font-size:12px">Federal plus state. Short term is your top income tax rate; long term your capital gains rate, plus 3.8% if you pay the net investment income tax.</span>
+        <label>Saved per year $ <input id="projSave" type="number" step="1000"></label>
+        <label>Yearly return % <input id="projReturn" type="number" step="0.5"></label>
+        <label>Years <input id="projYears" type="number" min="1" max="60"></label>
+        <label>Inflation % <input id="projInflation" type="number" step="0.1"></label>
+        <label class="check" style="flex-direction:row;align-items:center"><input id="projReal" type="checkbox" style="width:auto"> In today's dollars</label>
       </div>
+      <div id="projSummary" class="muted" style="margin-bottom:8px"></div>
+      <div class="chart-box"><canvas id="projChart"></canvas></div>
+      <div class="note">Starts from today's net worth. "Saved per year" starts at what you saved over the last 12 months (cash and
+        cards, 401(k) contributions and vested stock, like Cumulative savings on the dashboard). The band shows 2% lower and higher returns.
+        After tax counts the tax you'd owe selling everything in taxable accounts today and withdrawing 401(k)/IRA money at your rate from Tax planning.</div>
+    </section>
+  </div>
+
+  <div id="taxPage" class="page" hidden>
+    <div class="muted" style="margin-bottom:10px">Where you live, filing status, income and deductions are in <a href="#settings/taxes">Settings › Taxes</a>. <span id="taxProfileSummary"></span></div>
+    <div id="eoyTiles" class="inv-tiles" style="margin-bottom:16px"></div>
+    <section class="card">
+      <h2>Tax return estimate <span id="returnSummary" class="muted"></span></h2>
+      <div id="returnTiles" class="inv-tiles"></div>
+      <div id="returnNote" class="note"></div>
+    </section>
+
+    <section class="card">
+      <h2>Harvest gains this year <span id="gainsSummary" class="muted"></span></h2>
+      <p class="muted">In a low-income year, long-term gains can be taxed at 0% federal (15% above that). Selling shares at a gain and buying them
+        right back resets their basis higher, so the gain is never taxed at your usual rate later. There's no wash-sale rule for gains.
+        Losses are worth more in a high-income year, so hold off harvesting those until then.</p>
+      <div id="bracketChart" class="brk"></div>
+      <div id="gainsTiles" class="inv-tiles" style="margin-bottom:10px"></div>
+      <div class="inline-form"><label>Long-term gain to realize $ <input id="gainTarget" type="number" step="1000"></label>
+        <span id="gainPresets"></span></div>
+      <div id="gainTax" class="inv-tiles" style="margin-bottom:10px"></div>
+      <div class="scroll-x"><table class="inv-table">
+        <thead><tr><th>Sell</th><th>Account</th><th class="num">Shares</th><th class="num">Proceeds</th><th class="num">Basis</th><th class="num">Gain</th></tr></thead>
+        <tbody id="gainRows"></tbody>
+      </table></div>
+      <div id="gainNote" class="note"></div>
     </section>
 
       <section class="card">
@@ -557,21 +607,6 @@ It's price growth only, so it shows how your picks did, not your deposits or tra
       </tr></thead><tbody id="realizedRows"></tbody></table></div>
     </section>
 
-    <section class="card">
-      <div class="chart-head"><h2>Net worth projection <span id="projTotal" class="muted"></span></h2></div>
-      <div class="inline-form">
-        <label>Saved per year $ <input id="projSave" type="number" step="1000"></label>
-        <label>Yearly return % <input id="projReturn" type="number" step="0.5"></label>
-        <label>Years <input id="projYears" type="number" min="1" max="60"></label>
-        <label>Inflation % <input id="projInflation" type="number" step="0.1"></label>
-        <label class="check" style="flex-direction:row;align-items:center"><input id="projReal" type="checkbox" style="width:auto"> In today's dollars</label>
-      </div>
-      <div id="projSummary" class="muted" style="margin-bottom:8px"></div>
-      <div class="chart-box"><canvas id="projChart"></canvas></div>
-      <div class="note">Starts from today's net worth. "Saved per year" starts at what you saved over the last 12 months (cash and
-        cards, 401(k) contributions and vested stock, like Cumulative savings on the dashboard). The band shows 2% lower and higher returns.
-        After tax counts the tax you'd owe selling everything in taxable accounts today and withdrawing 401(k)/IRA money at the rate above.</div>
-    </section>
   </div>
 
   <div id="settingsPage" hidden>
@@ -580,6 +615,40 @@ It's price growth only, so it shows how your picks did, not your deposits or tra
     <div id="banks"></div>
     <button id="connect" class="primary">Connect a bank</button>
   </section>
+
+  <section id="taxSettings" class="card" data-tab="taxes">
+      <h2>Taxes <span class="muted">used for every tax estimate in the app</span></h2>
+      <div class="inline-form">
+        <label>Where you live <select id="taxPlace">
+          <option value="custom">My own rates</option>
+          <option value="nyc">New York City</option>
+          <option value="ny">New York State, outside NYC</option>
+          <option value="ca">California</option>
+          <option value="none">No state income tax</option>
+        </select></label>
+        <label>Filing status <select id="taxStatus"><option value="single">Single</option><option value="mfj">Married filing jointly</option></select></label>
+        <label>Salary $ a year <input id="taxSalary" type="number" step="1000"></label>
+        <label>Income this year, before gains $ <input id="taxIncome" type="number" step="1000" title="Leave empty to use the estimate"></label>
+      </div>
+      <div id="incomeNote" class="muted" style="font-size:12px"></div>
+      <div class="inline-form">
+        <label>Property tax $ <input id="taxProperty" type="number" step="100"></label>
+        <label>Other itemized deductions $ <input id="taxOtherItemized" type="number" step="100" title="Mortgage interest, charity and the like"></label>
+        <span id="deductionNote" class="muted" style="font-size:12px"></span>
+      </div>
+      <div class="inline-form">
+        <label>Federal withheld so far $ <input id="taxWithheldFed" type="number" step="100" title="Year to date, from your last pay stub plus your stock plan's vest statements"></label>
+        <label>State withheld so far $ <input id="taxWithheldState" type="number" step="100"></label>
+        <label>City withheld so far $ <input id="taxWithheldCity" type="number" step="100"></label>
+        <span class="muted" style="font-size:12px">Optional. From your last pay stub (year to date) plus withholding on vested stock. Left empty, it's estimated from your paychecks.</span>
+      </div>
+      <div class="inline-form">
+        <label>Short-term rate % <input id="rateShort" type="number" step="0.1"></label>
+        <label>Long-term rate % <input id="rateLong" type="number" step="0.1"></label>
+        <label>401(k)/IRA withdrawals % <input id="rateRetire" type="number" step="0.1"></label>
+        <span id="rateNote" class="muted" style="font-size:12px"></span>
+      </div>
+    </section>
 
   <section id="budgetSettings" class="card" data-tab="budgets">
     <h2>Budgets</h2>

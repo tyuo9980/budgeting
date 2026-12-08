@@ -228,6 +228,7 @@ $("recurringRows").onclick = (e) => {
   for (const id of ["search", "category", "month"]) $(id).value = "";
   $("range").value = "all";
   showRangeDates();
+  showTxTab("list");
   goToDashboard();
   render();
   $("tableSearch").scrollIntoView({ behavior: "smooth", block: "center" });

@@ -1,4 +1,4 @@
-# Budget
+# FinPlan
 
 A personal budgeting app that runs on your own PC. It pulls your transactions from Plaid
 into a local SQLite file (`budget.db`) and shows them in a filterable table with charts.
@@ -42,14 +42,20 @@ day at `SYNC_AT` (default 06:00 on your PC's clock) while it's running, and when
 
 `budget.db` holds your bank access tokens, so keep it private. Both it and `.env` are in `.gitignore`.
 
-## Investments
+## Investments and tax planning
 
 The Investments page shows holdings from Plaid's `/investments/holdings/get` (refreshed on every sync),
-their growth against cost basis, how today's holdings did next to the S&P 500 (daily prices from Yahoo Finance),
-and tax planning: loss harvesting with wash-sale checks, lots turning long term soon, a sale planner by lot, and
-realized gains. Plaid doesn't send tax lots, so they're rebuilt from the last 2 years of buys and sells, oldest
-sold first; your broker's lot list wins if they differ. Tax rates, projection inputs, and any cost basis you type
-in are saved in the `settings` table.
+their growth against basis (RSUs: value at vest; 401(k)s: what went in, with match), how today's holdings did next to
+the S&P 500 (daily prices from Yahoo Finance), 401(k)/IRA growth, and a net worth projection. Plaid doesn't send tax
+lots, so they're rebuilt from the last 2 years of buys and sells, oldest sold first; your broker's lot list wins if they differ.
+
+The Tax planning page works out your rates from 2026 federal brackets plus New York, New York City or California
+(SALT and itemizing included), estimates the year's income from paychecks plus your salary, and plans gain harvesting
+in a low-income year with a bracket chart. It also has loss harvesting with wash-sale checks, lots turning long term
+soon, and realized gains. Tax settings, projection inputs, contributions and any basis you type in are saved in the
+`settings` table.
+
+Month over month and recurring charges are tabs in the dashboard's transactions card.
 
 To try changes on a copy of your data, point the app at another file: `BUDGET_DB=/path/to/copy.db`.
 

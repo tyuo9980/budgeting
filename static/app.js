@@ -82,7 +82,7 @@ async function load() {
   if (!load.done) applyFilterState(new URLSearchParams(location.search));  // first load: filters from the address
   load.done = true;
   render();
-  if (location.hash.startsWith("#investments")) showInvestments();
+  if (/^#(investments|taxes|settings\/taxes)/.test(location.hash)) showInvestments();
 }
 
 // ---------- Back button ----------
@@ -882,11 +882,16 @@ $("reset").onclick = () => {
   for (const id of Object.keys(HIDE)) $(id).checked = true;
   render();
 };
-// Pages, picked in the sidebar: the dashboard (no hash), #compare, #recurring, #investments, and #settings with a
+// Pages, picked in the sidebar: the dashboard (no hash), #investments, #taxes, and #settings with a
 // tab for each section: #settings/banks, #settings/budgets, #settings/merchants, #settings/rules.
 function showPage(forced) {
-  const [page, tab = "banks"] = (typeof forced === "string" ? forced : location.hash.slice(1)).split("/");
-  const pages = { "": "dashboard", compare: "comparePage", recurring: "recurringPage", investments: "investmentsPage", settings: "settingsPage" };
+  const [page, picked] = (typeof forced === "string" ? forced : location.hash.slice(1)).split("/");
+  // Settings opens on the sub-page you last had open.
+  const tab = picked || localStorage.getItem("settingsTab") || "banks";
+  if (page === "settings") localStorage.setItem("settingsTab", tab);
+  // Month over month and recurring charges are tabs in the dashboard's transactions card; old links still open them.
+  if (page === "compare" || page === "recurring") { history.replaceState(history.state, "", location.pathname + location.search); showTxTab(page); return showPage(""); }
+  const pages = { "": "dashboard", investments: "investmentsPage", taxes: "taxPage", settings: "settingsPage" };
   const current = pages[page] ? page : "";
   for (const [key, id] of Object.entries(pages)) $(id).hidden = key !== current;
   $("filterControls").hidden = current !== "";
@@ -898,7 +903,7 @@ function showPage(forced) {
   for (const a of document.querySelectorAll("#settingsTabs a")) a.classList.toggle("active", a.dataset.tab === tab);
   window.scrollTo(0, 0);
   if (current === "" && load.done && !leavingPage) render();
-  if (current === "investments" && load.done) showInvestments();  // charts drawn while hidden need redrawing at their real size
+  if ((current === "investments" || current === "taxes" || (current === "settings" && tab === "taxes")) && load.done) showInvestments();  // charts drawn while hidden need redrawing at their real size
 }
 // Show the dashboard from another page, for a click that also sets filters and then renders: that
 // render saves the new address, filters and all, as one step Back can undo. (Changing the hash here
@@ -909,6 +914,17 @@ function goToDashboard() {
   leavingPage = true;
   showPage("");
 }
+// Tabs in the dashboard's transactions card: the transactions, month over month, and recurring charges.
+const TX_PANES = { list: "txPane-list", compare: "txPane-compare", recurring: "recurringBox" };
+function showTxTab(tab) {
+  if (!TX_PANES[tab]) tab = "list";
+  localStorage.setItem("txTab", tab);
+  for (const [key, id] of Object.entries(TX_PANES)) $(id).hidden = key !== tab;
+  for (const b of document.querySelectorAll("#txTabs button")) b.classList.toggle("on", b.dataset.tab === tab);
+  for (const el of document.querySelectorAll("[data-for]")) el.hidden = el.dataset.for !== tab;
+}
+$("txTabs").onclick = (e) => { if (e.target.dataset.tab) showTxTab(e.target.dataset.tab); };
+showTxTab(localStorage.getItem("txTab"));
 window.addEventListener("hashchange", showPage);
 showPage();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);

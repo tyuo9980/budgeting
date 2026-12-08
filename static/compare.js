@@ -75,6 +75,7 @@ $("compareRows").onclick = (e) => {
   const month = $("compareMonth").value;
   $("category").value = category;
   $("month").value = month;
+  showTxTab("list");
   goToDashboard();
   $("month").oninput();
 };
