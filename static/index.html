@@ -82,6 +82,8 @@
   #filters .field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
   #filters .field input, #filters .field select { color: var(--text); font-size: 14px; }
   #filters .pair { display: flex; gap: 6px; }
+  #filters .dates .field { flex: 1; min-width: 0; }
+  #filters .dates input { font-size: 12px; padding: 5px 4px; }
   #filters .check { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; color: var(--text); font-size: 14px; }
   #filters .check input { width: auto; margin-top: 3px; }
 
@@ -208,8 +210,10 @@
       </select>
     </label>
     <label class="field">Month <select id="month"><option value="">Pick a month</option></select></label>
-    <label class="field">From <input id="from" type="date"></label>
-    <label class="field">To <input id="to" type="date"></label>
+    <div class="pair dates">
+      <label class="field">From <input id="from" type="date"></label>
+      <label class="field">To <input id="to" type="date"></label>
+    </div>
     <label class="field">Category <select id="category"><option value="">All categories</option></select></label>
     <label class="field">Kind
       <select id="kind">
