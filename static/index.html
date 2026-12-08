@@ -33,6 +33,9 @@
   @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } #filters { position: static; max-height: none; } }
   h1 { font-size: 20px; margin: 0; }
   .side-head { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+  .side-buttons { display: flex; gap: 6px; }
+  .side-buttons button { flex: 1; white-space: nowrap; padding: 6px 8px; }
+  .side-buttons button[hidden] { display: none; }
   #status { font-size: 12px; }
   #status:empty { display: none; }
   #filterControls { display: flex; flex-direction: column; gap: 8px; }
@@ -179,7 +182,10 @@
   <aside id="filters" class="card">
     <div class="side-head">
       <h1>Budget</h1>
-      <button id="sync">Sync now</button>
+      <div class="side-buttons">
+        <button id="sync">Sync now</button>
+        <button id="reset" title="Clear every filter">Reset filters</button>
+      </div>
       <span id="status" class="muted"></span>
     </div>
     <nav id="pageNav">
@@ -233,7 +239,6 @@
       <label class="check"><input id="hideCardPayments" type="checkbox" checked> Credit card payments</label>
       <label class="check"><input id="hideInvestments" type="checkbox" checked> Investments</label>
     </div>
-    <button id="reset">Reset</button>
     </div>
   </aside>
 

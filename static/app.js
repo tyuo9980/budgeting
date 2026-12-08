@@ -888,6 +888,7 @@ function showPage(forced) {
   const current = pages[page] ? page : "";
   for (const [key, id] of Object.entries(pages)) $(id).hidden = key !== current;
   $("filterControls").hidden = current !== "";
+  $("reset").hidden = current !== "";
   $("settingsTabs").hidden = current !== "settings";
   for (const el of document.querySelectorAll("#settingsPage section[data-tab]")) el.hidden = el.dataset.tab !== tab;
   for (const a of document.querySelectorAll("#pageNav > a")) a.classList.toggle("active", a.dataset.page === current);
