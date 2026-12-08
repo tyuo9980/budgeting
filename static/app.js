@@ -78,7 +78,7 @@ async function load() {
   renderMerchantRules();
   fillCategories();
   fillSelect($("month"), "Pick a month", [...new Set(transactions.map((t) => monthOf(t.date)))].sort().reverse()
-    .map((m) => [m, new Date(m + "-01T00:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })]));
+    .map((m) => [m, new Date(m + "-01T00:00:00").toLocaleDateString(undefined, { month: "short", year: "numeric" })]));
   if (!load.done) applyFilterState(new URLSearchParams(location.search));  // first load: filters from the address
   load.done = true;
   render();

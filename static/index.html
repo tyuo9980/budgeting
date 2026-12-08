@@ -86,7 +86,7 @@
   #filters .field input, #filters .field select { color: var(--text); font-size: 14px; }
   #filters .pair { display: flex; gap: 6px; }
   #filters .dates .field { flex: 1; min-width: 0; }
-  #filters .dates input { font-size: 12px; padding: 5px 4px; }
+  #filters .dates input, #filters .dates select { font-size: 12px; padding: 5px 4px; }
   #filters .check { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; color: var(--text); font-size: 14px; }
   #filters .check input { width: auto; margin-top: 3px; }
 
@@ -203,6 +203,7 @@
     <div id="filterControls">
     <h2>Filters</h2>
     <input id="search" type="search" placeholder="Search merchant or description">
+    <div class="pair dates">
     <label class="field">Date range
       <select id="range">
         <option value="1y" selected>Past year</option>
@@ -216,6 +217,7 @@
       </select>
     </label>
     <label class="field">Month <select id="month"><option value="">Pick a month</option></select></label>
+    </div>
     <div class="pair dates">
       <label class="field">From <input id="from" type="date"></label>
       <label class="field">To <input id="to" type="date"></label>
