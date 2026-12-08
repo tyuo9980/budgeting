@@ -109,6 +109,10 @@ function applyFilterState(p) {
 
 function saveFilterState() {
   const p = filterState(), url = p.toString() ? "?" + p : location.pathname;
+  if (leavingPage) {  // coming to the dashboard from another page: one step, so Back returns there
+    leavingPage = false;
+    return history.pushState({ filters: true }, "", url);
+  }
   if (url === location.search || (url === location.pathname && !location.search)) return;
   const was = new URLSearchParams(location.search);
   const onlyTyping = [...new Set([...p.keys(), ...was.keys()])].every((k) => TYPED_FILTERS.includes(k) || p.get(k) === was.get(k));
@@ -117,6 +121,7 @@ function saveFilterState() {
 
 window.addEventListener("popstate", () => {
   applyFilterState(new URLSearchParams(location.search));
+  showPage();  // Back may also cross pages
   render();
 });
 
@@ -875,21 +880,29 @@ $("reset").onclick = () => {
   for (const id of Object.keys(HIDE)) $(id).checked = true;
   render();
 };
-// Settings is its own page, with a tab in the sidebar for each section: #settings/banks,
-// #settings/budgets and #settings/rules (plain #settings opens bank accounts).
-function showPage() {
-  const [page, tab = "banks"] = location.hash.slice(1).split("/");
-  const settings = page === "settings";
-  $("dashboard").hidden = settings;
-  $("settingsPage").hidden = !settings;
-  $("filterControls").hidden = settings;
-  $("settingsTabs").hidden = !settings;
+// Pages, picked in the sidebar: the dashboard (no hash), #compare, #recurring, and #settings with a
+// tab for each section: #settings/banks, #settings/budgets, #settings/merchants, #settings/rules.
+function showPage(forced) {
+  const [page, tab = "banks"] = (typeof forced === "string" ? forced : location.hash.slice(1)).split("/");
+  const pages = { "": "dashboard", compare: "comparePage", recurring: "recurringPage", settings: "settingsPage" };
+  const current = pages[page] ? page : "";
+  for (const [key, id] of Object.entries(pages)) $(id).hidden = key !== current;
+  $("filterControls").hidden = current !== "";
+  $("settingsTabs").hidden = current !== "settings";
   for (const el of document.querySelectorAll("#settingsPage section[data-tab]")) el.hidden = el.dataset.tab !== tab;
+  for (const a of document.querySelectorAll("#pageNav > a")) a.classList.toggle("active", a.dataset.page === current);
   for (const a of document.querySelectorAll("#settingsTabs a")) a.classList.toggle("active", a.dataset.tab === tab);
-  $("settingsLink").textContent = settings ? "← Dashboard" : "Settings";
-  $("settingsLink").href = settings ? "#" : "#settings/banks";
   window.scrollTo(0, 0);
-  if (!settings && load.done) render();  // charts drawn while hidden need redrawing at their real size
+  if (current === "" && load.done && !leavingPage) render();  // charts drawn while hidden need redrawing at their real size
+}
+// Show the dashboard from another page, for a click that also sets filters and then renders: that
+// render saves the new address, filters and all, as one step Back can undo. (Changing the hash here
+// would fire popstate, which restores the old filters over the new ones.)
+let leavingPage = false;
+function goToDashboard() {
+  if (!location.hash) return;
+  leavingPage = true;
+  showPage("");
 }
 window.addEventListener("hashchange", showPage);
 showPage();

@@ -33,17 +33,19 @@
   @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } #filters { position: static; max-height: none; } }
   h1 { font-size: 20px; margin: 0; }
   .side-head { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
-  .side-buttons { display: flex; gap: 6px; }
-  .side-buttons > * { flex: 1; text-align: center; white-space: nowrap; }
   #status { font-size: 12px; }
   #status:empty { display: none; }
   #filterControls { display: flex; flex-direction: column; gap: 8px; }
   #filterControls[hidden] { display: none; }
-  #settingsTabs { display: flex; flex-direction: column; gap: 2px; }
+  #pageNav, #settingsTabs { display: flex; flex-direction: column; gap: 2px; }
+  #pageNav { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
   #settingsTabs[hidden] { display: none; }
-  #settingsTabs a { padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
-  #settingsTabs a:hover { background: var(--bg); }
-  #settingsTabs a.active { background: var(--bg); color: var(--accent); font-weight: 600; }
+  #settingsTabs a { padding-left: 22px; font-size: 13px; }
+  #pageNav a { padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
+  #pageNav a:hover { background: var(--bg); }
+  #pageNav a.active { background: var(--bg); color: var(--accent); font-weight: 600; }
+  .page[hidden] { display: none; }
+  .page p { margin: 0 0 10px; }
   #settingsPage section[hidden] { display: none; }
   h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
   button, input, select { font: inherit; color: inherit; }
@@ -123,8 +125,8 @@
   .link { color: var(--accent); cursor: pointer; }
   .link:hover { text-decoration: underline; }
   #empty { padding: 40px; text-align: center; }
-  #budgetsBox, #recurringBox { margin-bottom: 12px; }
-  #budgetsBox summary, #recurringBox summary { cursor: pointer; }
+  #budgetsBox { margin-bottom: 12px; }
+  #budgetsBox summary { cursor: pointer; }
   #budgetList { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 20px; margin-top: 12px; }
   .budget-head, .budget-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .budget-amounts { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -141,12 +143,9 @@
   .budget-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
   .budget-form input { width: 190px; }
   .budget-form .muted { font-size: 12px; }
-  .recurring-scroll { max-height: 420px; overflow-y: auto; margin-top: 10px; }
-  .recurring-scroll th { cursor: default; position: sticky; top: 0; background: var(--surface); }
+  #recurringBox th { cursor: default; }
   .pill.flag { border-color: var(--net); color: var(--net); }
   #recurringEmpty { padding: 20px; text-align: center; }
-  #compareBox { margin-bottom: 12px; }
-  #compareBox summary { cursor: pointer; }
   .compare-bar { display: flex; gap: 10px; align-items: center; margin: 10px 0 4px; }
   .compare-table th { cursor: default; }
   .compare-table td.change { white-space: nowrap; }
@@ -178,17 +177,20 @@
   <aside id="filters" class="card">
     <div class="side-head">
       <h1>Budget</h1>
-      <div class="side-buttons">
-        <button id="sync">Sync now</button>
-        <a id="settingsLink" class="button" href="#settings">Settings</a>
-      </div>
+      <button id="sync">Sync now</button>
       <span id="status" class="muted"></span>
     </div>
-    <nav id="settingsTabs" hidden>
-      <a href="#settings/banks" data-tab="banks">Bank accounts</a>
-      <a href="#settings/budgets" data-tab="budgets">Budgets</a>
-      <a href="#settings/merchants" data-tab="merchants">Merchant categories</a>
-      <a href="#settings/rules" data-tab="rules">Rules</a>
+    <nav id="pageNav">
+      <a href="#" data-page="">Dashboard</a>
+      <a href="#compare" data-page="compare">Month over month</a>
+      <a href="#recurring" data-page="recurring">Recurring charges</a>
+      <a href="#settings/banks" data-page="settings">Settings</a>
+      <div id="settingsTabs" hidden>
+        <a href="#settings/banks" data-tab="banks">Bank accounts</a>
+        <a href="#settings/budgets" data-tab="budgets">Budgets</a>
+        <a href="#settings/merchants" data-tab="merchants">Merchant categories</a>
+        <a href="#settings/rules" data-tab="rules">Rules</a>
+      </div>
     </nav>
     <div id="filterControls">
     <h2>Filters</h2>
@@ -237,30 +239,6 @@
     <summary><strong>Budgets</strong> <span class="muted">· <span id="budgetsMonth"></span> ·</span> <span id="budgetsSummary" class="muted"></span></summary>
     <div id="budgetList"></div>
     <div class="muted budget-hint">The mark on each bar is where you'd be spending evenly. <a href="#settings/budgets">Change budgets in Settings</a></div>
-  </details>
-
-  <details id="compareBox" class="card" open>
-    <summary><strong>Month over month</strong> <span id="compareSummary" class="muted"></span></summary>
-    <div class="compare-bar">
-      <select id="compareMonth"></select>
-      <span id="compareLabel" class="muted"></span>
-    </div>
-    <table class="compare-table">
-      <thead><tr id="compareHead"></tr></thead>
-      <tbody id="compareRows"></tbody>
-      <tfoot><tr id="compareTotal"></tr></tfoot>
-    </table>
-  </details>
-
-  <details id="recurringBox" class="card" open>
-    <summary><strong>Recurring charges</strong> <span id="recurringSummary" class="muted"></span></summary>
-    <div class="recurring-scroll">
-      <table>
-        <thead><tr><th>Merchant</th><th>How often</th><th class="num">Last charge</th><th>Next expected</th><th class="num">Per month</th></tr></thead>
-        <tbody id="recurringRows"></tbody>
-      </table>
-    </div>
-    <div id="recurringEmpty" class="muted" hidden>No recurring charges found yet.</div>
   </details>
 
   <div id="tiles"></div>
@@ -410,6 +388,38 @@ Settings
       <button data-page="1" title="Next page">Next ›</button>
     </div>
   </div>
+  </div>
+
+  <div id="comparePage" class="page" hidden>
+  <section id="compareBox" class="card">
+    <h2>Month over month <span id="compareSummary" class="muted"></span></h2>
+    <p class="muted">Spending by category next to the month before, biggest increases first. A change of 25% and $50 or more is marked.
+      For the month in progress it compares the same days of last month. Click a category to see its transactions.</p>
+    <div class="compare-bar">
+      <select id="compareMonth"></select>
+      <span id="compareLabel" class="muted"></span>
+    </div>
+    <table class="compare-table">
+      <thead><tr id="compareHead"></tr></thead>
+      <tbody id="compareRows"></tbody>
+      <tfoot><tr id="compareTotal"></tr></tfoot>
+    </table>
+  </section>
+  </div>
+
+  <div id="recurringPage" class="page" hidden>
+  <section id="recurringBox" class="card">
+    <h2>Recurring charges <span id="recurringSummary" class="muted"></span></h2>
+    <p class="muted">Charges that repeat on a schedule at a steady price. Highlighted ones started recently or recently changed price.
+      Click a merchant to see its charges.</p>
+    <div>
+      <table>
+        <thead><tr><th>Merchant</th><th>How often</th><th class="num">Last charge</th><th>Next expected</th><th class="num">Per month</th></tr></thead>
+        <tbody id="recurringRows"></tbody>
+      </table>
+    </div>
+    <div id="recurringEmpty" class="muted" hidden>No recurring charges found yet.</div>
+  </section>
   </div>
 
   <div id="settingsPage" hidden>

@@ -223,12 +223,17 @@ function renderRecurring() {
 $("recurringRows").onclick = (e) => {
   const merchant = e.target.dataset.recurring;
   if (!merchant) return;
+  // Every charge from it: clear the sidebar's category, date and search filters.
   $("tableSearch").value = merchant;
+  for (const id of ["search", "category", "month"]) $(id).value = "";
+  $("range").value = "all";
+  showRangeDates();
+  goToDashboard();
   render();
   $("tableSearch").scrollIntoView({ behavior: "smooth", block: "center" });
 };
 
-for (const id of ["budgetsBox", "recurringBox"]) {
+for (const id of ["budgetsBox"]) {
   $(id).open = localStorage.getItem(id + "Open") !== "false";
   $(id).ontoggle = () => localStorage.setItem(id + "Open", $(id).open);
 }

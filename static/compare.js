@@ -75,7 +75,6 @@ $("compareRows").onclick = (e) => {
   const month = $("compareMonth").value;
   $("category").value = category;
   $("month").value = month;
+  goToDashboard();
   $("month").oninput();
 };
-$("compareBox").open = localStorage.getItem("compareBoxOpen") !== "false";
-$("compareBox").ontoggle = () => localStorage.setItem("compareBoxOpen", $("compareBox").open);
