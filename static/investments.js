@@ -1,12 +1,14 @@
-// Investments page: holdings and their growth against what you paid, your picks next to the S&P 500,
+// Investments page: holdings and their growth against their basis, your picks next to the S&P 500,
 // tax planning (loss harvesting, holdings going long term, realized gains) and a net
 // worth projection. Holdings, with short/long-term estimates, come from /api/investments (see investments.py).
 
 let inv = null;          // /api/investments
 let invHistory = null;   // /api/investments/history
+let invRetire = null;    // /api/investments/retirement
 let invSettings = {};    // tax rates, projection inputs and cost bases you typed in, saved on the server
 let invSort = { key: "value", dir: -1 };
 let invScope = "all";
+let hideCash = localStorage.getItem("hideCash") !== "0";  // hide U.S. dollar and money market holdings
 let perfRange = "1y";
 const INV_DEFAULTS = { rateShort: 37, rateLong: 23.8, rateRetire: 24, projReturn: 7, projYears: 25, projInflation: 2.5, projReal: false };
 
@@ -52,6 +54,7 @@ async function showInvestments() {
     } catch (e) { $("invStatus").textContent = "Could not load: " + e.message; return; }
     $("invStatus").textContent = inv.holdings.length ? "" : "No holdings yet. Sync to pull them from your brokerages.";
     fillInvInputs();
+    api("/api/investments/retirement").then((r) => { invRetire = r; renderRetirement(); });
     api("/api/investments/history").then((h) => { invHistory = h; renderPerf(); })
       .catch((e) => ($("perfNote").textContent = "Price history unavailable: " + e.message));
   }
@@ -62,6 +65,7 @@ function renderInvestments() {
   if (!inv) return;
   renderInvTiles();
   renderHoldings();
+  renderRetirement();
   renderHarvest();
   renderSoon();
   renderRealized();
@@ -132,9 +136,14 @@ function renderInvTiles() {
   const total = hs.reduce((s, h) => s + h.value, 0);
   const byTax = {};
   for (const h of hs) byTax[h.tax] = (byTax[h.tax] || 0) + h.value;
-  const known = hs.filter((h) => h.cost_basis != null && h.type !== "cash" && !h.cash_equivalent);
-  const cost = known.reduce((s, h) => s + h.cost_basis, 0), growth = known.reduce((s, h) => s + h.value - h.cost_basis, 0);
-  const noCost = hs.filter((h) => h.cost_basis == null && h.type !== "cash" && !h.cash_equivalent).reduce((s, h) => s + h.value, 0);
+  // Basis: what you paid, or for vested RSUs their value on the vest day. Some holdings only have it for part of their shares.
+  const stock = hs.filter((h) => h.type !== "cash" && !h.cash_equivalent);
+  let cost = 0, growth = 0, noCost = 0;
+  for (const h of stock) {
+    if (h.cost_basis != null) { cost += h.cost_basis; growth += h.value - h.cost_basis; }
+    else if (h.basis_known != null) { cost += h.basis_known; growth += h.basis_known_value - h.basis_known; noCost += h.value - h.basis_known_value; }
+    else if (h.tax === "taxable") noCost += h.value;  // 401(k)s often have none, and it doesn't matter there
+  }
   const lots = allLots().filter((l) => l.gain != null);
   const sum = (arr) => arr.reduce((s, l) => s + l.gain, 0);
   const st = lots.filter((l) => taxTerm(l) === "short"), lt = lots.filter((l) => taxTerm(l) === "long");
@@ -143,7 +152,7 @@ function renderInvTiles() {
   const harvestLoss = harvest.reduce((s, g) => s + g.loss, 0);
   const tiles = [
     ["Investments", dollars(total), Object.entries(byTax).filter(([, v]) => v >= 0.5).map(([k, v]) => `${TAX_LABEL[k]} ${dollars(v)}`).join(" · ")],
-    ["Growth vs cost", gl(growth), `${cost ? pctText(growth / cost) : ""} on ${dollars(cost)} paid` + (noCost ? ` · cost unknown for ${dollars(noCost)}` : "")],
+    ["Growth vs basis", gl(growth), `${cost ? pctText(growth / cost) : ""} on ${dollars(cost)} basis` + (noCost ? ` · basis unknown for ${dollars(noCost)}` : "")],
     ["Short-term gain or loss", gl(sum(st)), `taxable shares held a year or less · ${dollars(st.reduce((s, l) => s + l.value, 0))}`],
     ["Long-term gain or loss", gl(sum(lt)), `taxable shares held over a year · ${dollars(lt.reduce((s, l) => s + l.value, 0))}`],
     [`Realized in ${thisYear()}`, gl(r.st + r.lt), `est. tax ${signed$(taxOn(r.st, r.lt))}` + (r.unknown ? ` · ${r.unknown} sale${r.unknown > 1 ? "s" : ""} not counted` : "")],
@@ -197,24 +206,27 @@ $("perfRange").onclick = (e) => { if (e.target.dataset.range) { perfRange = e.ta
 
 const HOLDING_COLS = [
   ["label", "Holding"], ["account", "Account"], ["quantity", "Shares", "num"], ["value", "Value", "num"], ["weight", "% of all", "num"],
-  ["cost", "Cost", "num"], ["growth", "Growth", "num"], ["growthPct", "Growth %", "num"], ["split", "Short / long term"], ["vsSp", "vs S&P 500", "num"],
+  ["cost", "Basis", "num"], ["growth", "Growth", "num"], ["growthPct", "Growth %", "num"], ["split", "Short / long term"], ["vsSp", "vs S&P 500", "num"],
 ];
 
 function holdingRow(h, total) {
-  const cost = h.cost_basis, growth = cost != null ? h.value - cost : null;
+  const cost = h.cost_basis ?? h.basis_known ?? null;
+  const growth = h.cost_basis != null ? h.value - h.cost_basis : h.basis_known != null ? h.basis_known_value - h.basis_known : null;
   const lots = h.lots || [];
   const stValue = lots.filter((l) => taxTerm(l) === "short").reduce((s, l) => s + l.value, 0);
   const dated = lots.filter((l) => l.sp500_value != null);
   const vsSp = dated.length ? dated.reduce((s, l) => s + l.value - l.sp500_value, 0) : null;
   return { h, label: holdingLabel(h).toLowerCase(), account: acctLabel(h).toLowerCase(), quantity: h.quantity, value: h.value,
-    weight: h.value / total, cost: cost ?? -Infinity, growth: growth ?? -Infinity, growthPct: cost ? growth / cost : -Infinity,
+    weight: h.value / total, cost: cost ?? -Infinity, growth: growth ?? -Infinity, growthPct: cost ? growth / cost : -Infinity, costShown: cost, growthShown: growth,
     split: h.value ? stValue / h.value : 0, stValue, vsSp: vsSp ?? -Infinity, vsSpValue: vsSp, datedShares: dated.reduce((s, l) => s + l.qty, 0) };
 }
 
 function renderHoldings() {
   for (const b of document.querySelectorAll("#holdingsScope button")) b.classList.toggle("on", b.dataset.scope === invScope);
+  $("hideCash").checked = hideCash;
   const total = inv.holdings.reduce((s, h) => s + h.value, 0);
   let rows = inv.holdings.filter((h) => h.value > 0.5 || h.quantity > 0).filter((h) => invScope === "all" || h.tax === "taxable")
+    .filter((h) => !hideCash || !(h.type === "cash" || h.cash_equivalent))
     .map((h) => holdingRow(h, total));
   const { key, dir } = invSort;
   rows.sort((a, b) => (a[key] > b[key] ? 1 : a[key] < b[key] ? -1 : 0) * dir);
@@ -222,10 +234,12 @@ function renderHoldings() {
     `<th data-isort="${k}" class="${cls || ""}">${label}${invSort.key === k ? (dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("");
   $("holdingsSummary").textContent = `· ${rows.length} holdings · ${dollars(rows.reduce((s, r) => s + r.value, 0))}`;
   $("holdingsRows").innerHTML = rows.map((r) => {
-    const h = r.h, cost = h.cost_basis, isCash = h.type === "cash" || h.cash_equivalent;
-    const growth = cost != null ? h.value - cost : null;
+    const h = r.h, cost = r.costShown, growth = r.growthShown, isCash = h.type === "cash" || h.cash_equivalent;
+    const rsu = h.account_subtype === "stock plan";
+    const partial = h.cost_basis == null && h.basis_known != null
+      ? `<div class="muted" style="font-size:11px">for ${shares(h.basis_known_qty)} of ${shares(h.quantity)} sh</div>` : "";
     const editCost = h.tax === "taxable" && !isCash
-      ? ` <button class="edit" data-basis="${escape(h.id)}" title="Type in your cost basis${h.basis_from_you ? " (yours now)" : ""}">✎</button>` : "";
+      ? ` <button class="edit" data-basis="${escape(h.id)}" title="Type in the basis${h.basis_from_you ? " (yours now)" : ""}">✎</button>` : "";
     const ltValue = h.value - r.stValue;
     const split = h.lots && !isCash ? `<div class="bar-split" title="Short term ${dollars(r.stValue)} · long term ${dollars(ltValue)}">
         <div class="s" style="width:${r.split * 100}%"></div><div class="l" style="width:${(1 - r.split) * 100}%"></div></div>
@@ -238,7 +252,7 @@ function renderHoldings() {
       <td class="num">${isCash ? "" : shares(h.quantity)}</td>
       <td class="num">${dollars(h.value)}</td>
       <td class="num muted">${(r.weight * 100).toFixed(1)}%</td>
-      <td class="num">${isCash ? "" : cost == null ? '<span class="muted">unknown</span>' : (h.basis_from_you ? "✎ " : "") + dollars(cost)}${editCost}</td>
+      <td class="num" title="${rsu ? "RSUs: their value on each vest day, which was taxed as pay" : ""}">${isCash ? "" : cost == null ? '<span class="muted">unknown</span>' : (h.basis_from_you ? "✎ " : "") + dollars(cost)}${editCost}${rsu && cost != null ? '<div class="muted" style="font-size:11px">value at vest</div>' : ""}${partial}</td>
       <td class="num">${isCash ? "" : gl(growth)}</td>
       <td class="num">${isCash || !cost ? "" : gl(growth / cost, pctText)}</td>
       <td>${split}</td>
@@ -254,19 +268,76 @@ $("holdingsHead").onclick = (e) => {
   renderHoldings();
 };
 $("holdingsScope").onclick = (e) => { if (e.target.dataset.scope) { invScope = e.target.dataset.scope; renderHoldings(); } };
+$("hideCash").onchange = (e) => { hideCash = e.target.checked; localStorage.setItem("hideCash", hideCash ? "1" : "0"); renderHoldings(); };
 $("holdingsRows").onclick = async (e) => {
   const basisId = e.target.dataset.basis;
   if (basisId) {
     const h = inv.holdings.find((x) => x.id === basisId);
-    const typed = prompt(`Total cost basis for ${holdingLabel(h)} in ${acctLabel(h)} (what you paid for all ${shares(h.quantity)} shares; ` +
-      "for RSUs, the value at each vest). Leave empty to use the broker's again.", h.basis_from_you ? h.cost_basis : "");
+    // Some shares' basis may already be known (RSUs that vested in the last 2 years): ask only for the rest.
+    const rest = h.basis_known != null ? h.quantity - h.basis_known_qty : null;
+    const rsu = h.account_subtype === "stock plan";
+    const what = rsu ? "their value on each vest day (Morgan Stanley and Schwab list it as cost basis per lot)" : "what you paid";
+    const typed = rest != null
+      ? prompt(`Basis for the ${shares(rest)} ${holdingLabel(h)} shares from before ${shortDate(h.basis_unknown_before)}: ${what}. ` +
+          `The ${shares(h.basis_known_qty)} since then are already counted at ${dollars(h.basis_known)}.`, "")
+      : prompt(`Total basis for all ${shares(h.quantity)} ${holdingLabel(h)} shares in ${acctLabel(h)}: ${what}. ` +
+          "Leave empty to go back to the broker's.", h.basis_from_you ? h.cost_basis : "");
     if (typed === null) return;
     invSettings.basis = invSettings.basis || {};
     const n = parseFloat(typed.replace(/[$,]/g, ""));
-    if (Number.isFinite(n)) invSettings.basis[h.id] = n; else delete invSettings.basis[h.id];
+    if (Number.isFinite(n)) invSettings.basis[h.id] = n + (rest != null ? h.basis_known : 0); else delete invSettings.basis[h.id];
     await api("/api/settings/investments", { method: "PUT", body: JSON.stringify(invSettings) });
     return reloadInvestments();
   }
+};
+
+// ---------- 401(k) and IRA growth ----------
+
+function renderRetirement() {
+  if (!invRetire) { $("retireRows").innerHTML = '<tr><td colspan="7" class="muted">Loading…</td></tr>'; return; }
+  const rows = invRetire.filter((r) => r.value > 0.5 || r.put_in);
+  const known = rows.filter((r) => r.put_in != null);
+  const growth = known.reduce((s, r) => s + r.growth, 0), put = known.reduce((s, r) => s + r.put_in, 0);
+  $("retireSummary").innerHTML = known.length ? `· ${gl(growth)} on ${dollars(put)} put in` : "";
+  $("retireRows").innerHTML = rows.map((r) => {
+    const years = Object.keys(r.by_year);
+    const span = years.length ? (years[0] === years.at(-1) ? years[0] : `${years[0]}–${years.at(-1)}`) : "none yet";
+    const from = r.entered_years.length ? `${r.entered_years[0]}–${r.entered_years.at(-1)} entered` : "";
+    const plaid = r.plaid_from ? `Plaid since ${shortDate(r.plaid_from)}` : "";
+    return `<tr>
+      <td><strong>${escape(r.institution || "")}</strong> <span class="muted">${escape(r.name || "")}</span></td>
+      <td class="num">${dollars(r.value)}</td>
+      <td class="num">${r.put_in == null ? '<span class="muted">unknown</span>' : dollars(r.put_in)}${r.employee ? `<div class="muted" style="font-size:11px">you ${dollars(r.employee)} · match ${dollars(r.put_in - r.employee - Object.entries(r.by_year).filter(([y]) => !r.entered_years.includes(+y)).reduce((s, [, x]) => s + x, 0))}</div>` : ""}</td>
+      <td class="num">${gl(r.growth)}</td>
+      <td class="num">${r.put_in ? gl(r.growth / r.put_in, pctText) : ""}</td>
+      <td class="num">${r.sp500_value != null ? `${dollars(r.sp500_value)} <div class="muted" style="font-size:11px">you're ${signed$(r.value - r.sp500_value)}</div>` : ""}</td>
+      <td style="font-size:12px">${span} <span class="muted">${[from, plaid].filter(Boolean).join(" · ")}</span>
+        <button class="edit" data-contrib="${escape(r.account_id)}" title="Enter yearly contributions and the employer match">✎</button>
+        ${r.source ? `<div class="muted" style="font-size:11px">${escape(r.source)}</div>` : ""}</td>
+    </tr>`;
+  }).join("");
+}
+
+$("retireRows").onclick = async (e) => {
+  const id = e.target.dataset.contrib;
+  if (!id) return;
+  const r = invRetire.find((x) => x.account_id === id);
+  const mine = invSettings.contributions?.[id] || {};
+  const now = Object.entries(mine.years || {}).map(([y, x]) => `${y}: ${x}`).join(", ");
+  const typed = prompt(`Your own contributions to ${r.institution} ${r.name}, by year (W-2 box 12, code D), e.g. "2022: 20500, 2023: 22500". ` +
+    "Leave empty to use only what Plaid has.", now);
+  if (typed === null) return;
+  const years = Object.fromEntries([...typed.matchAll(/(\d{4})\s*[:=]\s*\$?([\d,.]+)/g)].map(([, y, x]) => [y, +x.replace(/,/g, "")]));
+  const match = prompt("Employer match, as a % of what you put in (e.g. 50). For \"the greater of 100% of the first $3,000 or 50%\", type 50/3000.",
+    mine.match_pct != null ? `${mine.match_pct}${mine.match_floor ? "/" + mine.match_floor : ""}` : "");
+  if (match === null) return;
+  const [pct, floor] = match.split("/").map((x) => +x || 0);
+  invSettings.contributions = invSettings.contributions || {};
+  if (Object.keys(years).length) invSettings.contributions[id] = { years, match_pct: pct, match_floor: floor };
+  else delete invSettings.contributions[id];
+  await api("/api/settings/investments", { method: "PUT", body: JSON.stringify(invSettings) });
+  invRetire = await api("/api/investments/retirement");
+  renderRetirement();
 };
 
 // ---------- Tax-loss harvesting ----------

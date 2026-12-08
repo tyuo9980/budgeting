@@ -454,6 +454,14 @@ def investment_history():
     return investments.history(holdings_with_overrides())
 
 
+@app.get("/api/investments/retirement")
+def retirement_growth():
+    """Each 401(k)/IRA's growth: value minus contributions (Plaid's, plus earlier years you entered)."""
+    entered = (db.get_doc("settings", "investments") or {}).get("contributions") or {}
+    accounts = {a["id"]: a for a in db.all_docs("accounts")}
+    return investments.retirement(holdings_with_overrides(), accounts, db.all_docs("transactions"), entered)
+
+
 @app.get("/api/settings/{key}")
 def get_settings(key: str):
     return db.get_doc("settings", key) or {"id": key}

@@ -892,6 +892,7 @@ function showPage(forced) {
   $("filterControls").hidden = current !== "";
   $("reset").hidden = current !== "";
   $("settingsTabs").hidden = current !== "settings";
+  $("investControls").hidden = current !== "investments";
   for (const el of document.querySelectorAll("#settingsPage section[data-tab]")) el.hidden = el.dataset.tab !== tab;
   for (const a of document.querySelectorAll("#pageNav > a")) a.classList.toggle("active", a.dataset.page === current);
   for (const a of document.querySelectorAll("#settingsTabs a")) a.classList.toggle("active", a.dataset.tab === tab);

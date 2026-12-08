@@ -284,6 +284,17 @@ def analyze(holdings, txns, today=None):
                     lot["sp500_value"] = basis * sp_now / then if then else None
                 lots.append(lot)
             h["lots"] = sorted(lots, key=lambda l: l["before"] and "0" or l["acquired"] or "1")
+            # No basis from the broker (e.g. RSUs at Morgan Stanley): what the lots tell us.
+            # A vest's basis is the stock's value that day, which was taxed as pay.
+            known = [l for l in lots if l["basis"] is not None]
+            if h.get("cost_basis") is None and known:
+                if len(known) == len(lots):
+                    h["cost_basis"] = sum(l["basis"] for l in known)
+                else:
+                    h["basis_known"] = sum(l["basis"] for l in known)
+                    h["basis_known_qty"] = sum(l["qty"] for l in known)
+                    h["basis_known_value"] = sum(l["value"] for l in known)
+                    h["basis_unknown_before"] = window_start.isoformat()
             h["lots_rebuilt"] = lots_by[h["id"]] is not None
         out.append(h)
 
@@ -355,3 +366,71 @@ def history(holdings, today=None):
         "stand_ins": sorted({f"{h.get('ticker') or h['name']} → {wanted[h['id']]}" for h in used if wanted[h["id"]] != h.get("ticker")}),
         "left_out": [{"name": h.get("ticker") or h["name"], "value": h["value"]} for h in left_out],
     }
+
+
+# ---------- Retirement accounts ----------
+
+def monthly_closes(ticker, since):
+    """Month-end closes from `since` to now, for long comparisons. [] if Yahoo has none."""
+    key = (ticker, "monthly", since, date.today())
+    if key not in _closes:
+        start = datetime.combine(since, datetime.min.time())
+        try:
+            resp = requests.get(
+                f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}",
+                params={"period1": int(start.timestamp()), "period2": int(datetime.now().timestamp()), "interval": "1mo"},
+                headers={"User-Agent": "Mozilla/5.0"}, timeout=20,
+            )
+            result = resp.json()["chart"]["result"][0]
+            stamps, closes = result["timestamp"], result["indicators"]["quote"][0]["close"]
+            _closes[key] = [(datetime.fromtimestamp(s).date(), c) for s, c in zip(stamps, closes) if c]
+        except Exception:
+            _closes[key] = []
+    return _closes[key]
+
+
+def retirement(holdings, accounts, txns, entered, today=None):
+    """How much each 401(k)/IRA has grown: its value minus everything put in.
+
+    Contributions come from Plaid (the last 2 years) and, for earlier years, from what you entered
+    (e.g. W-2 box 12 code D, which is only your own part, so an employer match % is added on top).
+    A year you entered replaces Plaid's for that year. Also: what the same contributions, on the
+    same dates, would be worth in the S&P 500."""
+    today = today or date.today()
+    value = {}
+    for h in holdings:
+        if h["tax"] != "taxable":
+            value[h["account_id"]] = value.get(h["account_id"], 0) + h["value"]
+    out = []
+    for acct, v in value.items():
+        a = accounts.get(acct, {})
+        plaid = [(date.fromisoformat(t["date"]), -t["amount"]) for t in txns
+                 if t["account_id"] == acct and t.get("subcategory") == "Retirement contribution" and t["amount"] < 0]
+        mine = (entered or {}).get(acct) or {}
+        years = {int(y): float(x) for y, x in (mine.get("years") or {}).items()}
+        match = float(mine.get("match_pct") or 0) / 100
+        floor = float(mine.get("match_floor") or 0)  # e.g. Google: the greater of 100% of the first $3,000 or 50%
+        flows = [(d, x) for d, x in plaid if d.year not in years]
+        for y, x in years.items():
+            total = x + max(min(x, floor), x * match)
+            # Spread a year's contributions over its paychecks: the 15th of each month (or up to today).
+            months = [date(y, m, 15) for m in range(1, 13) if date(y, m, 15) <= today] or [date(y, 1, 15)]
+            flows += [(d, total / len(months)) for d in months]
+        put_in = sum(x for _, x in flows)
+        sp_value = None
+        if flows:
+            sp = monthly_closes(SP500, min(d for d, _ in flows) - timedelta(days=40))
+            now = daily_closes(SP500, today)
+            if sp and now:
+                sp_value = sum(x * now[-1][1] / (close_on(sp, d) or sp[0][1]) for d, x in flows)
+        by_year = {}
+        for d, x in flows:
+            by_year[d.year] = by_year.get(d.year, 0) + x
+        out.append({
+            "account_id": acct, "institution": a.get("institution"), "name": a.get("name"), "subtype": a.get("subtype"),
+            "value": v, "put_in": put_in if flows else None, "growth": v - put_in if flows else None,
+            "sp500_value": sp_value, "by_year": {str(y): round(x, 2) for y, x in sorted(by_year.items())},
+            "entered_years": sorted(years), "match_pct": match * 100, "match_floor": floor, "source": mine.get("source"),
+            "employee": sum(years.values()),  "plaid_from": min((d for d, _ in plaid), default=None) and min(d for d, _ in plaid).isoformat(),
+        })
+    return sorted(out, key=lambda r: -r["value"])

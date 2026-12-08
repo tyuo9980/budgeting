@@ -275,6 +275,12 @@
       <label class="check"><input id="hideInvestments" type="checkbox" checked> Investments</label>
     </div>
     </div>
+    <div id="investControls" hidden>
+      <h2>Holdings</h2>
+      <div class="field">Hide
+        <label class="check"><input id="hideCash" type="checkbox" checked> U.S. dollars and money market</label>
+      </div>
+    </div>
   </aside>
 
   <div class="content">
@@ -489,7 +495,7 @@ It's price growth only, so it shows how your picks did, not your deposits or tra
     <section class="card">
       <div class="chart-head"><h2>Holdings <span id="holdingsSummary" class="muted"></span></h2>
         <div class="seg" id="holdingsScope"><button data-scope="all" class="on">All accounts</button><button data-scope="taxable">Taxable only</button></div></div>
-      <p class="muted">Growth is value minus what you paid (cost basis). Short term means held a year or less, taxed like pay;
+      <p class="muted">Growth is value minus basis: what you paid, or for RSUs, their value on the day they vested (already taxed as pay, so only growth after that is a capital gain). Short term means held a year or less, taxed like pay;
         long term is taxed at the lower capital gains rate. "vs S&amp;P 500" is how shares bought in the last 2 years did against
         the same money put in the S&amp;P 500 on the same days.</p>
       <div class="scroll-x"><table class="inv-table">
@@ -497,6 +503,17 @@ It's price growth only, so it shows how your picks did, not your deposits or tra
         <tbody id="holdingsRows"></tbody>
       </table></div>
       <div class="note">Short and long term come from the last 2 years of buys and sells, oldest sold first, so they're an estimate.</div>
+    </section>
+
+    <section class="card">
+      <h2>401(k) and IRA growth <span id="retireSummary" class="muted"></span></h2>
+      <p class="muted">How much each retirement account has grown beyond what went in: your contributions plus your employer's match.
+        Plaid only has the last 2 years of contributions; earlier years come from your W-2s (box 12, code D) and are added with ✎.
+        "Same money in the S&amp;P 500" puts each contribution into the S&amp;P 500 on the day it went in.</p>
+      <div class="scroll-x"><table class="inv-table"><thead><tr>
+        <th class="static">Account</th><th class="static num">Value</th><th class="static num">Put in</th><th class="static num">Growth</th>
+        <th class="static num">Growth %</th><th class="static num">Same money in S&amp;P 500</th><th class="static">Contributions counted</th>
+      </tr></thead><tbody id="retireRows"></tbody></table></div>
     </section>
 
     <section class="card">
@@ -511,12 +528,12 @@ It's price growth only, so it shows how your picks did, not your deposits or tra
 
       <section class="card">
         <h2>Tax-loss harvesting <span id="harvestSummary" class="muted"></span></h2>
-        <p class="muted">Holdings in taxable accounts worth less than you paid. Selling them books a loss that cancels out gains, and up to
+        <p class="muted">Holdings in taxable accounts worth less than their basis. Selling them books a loss that cancels out gains, and up to
           $3,000 a year of pay; the rest carries forward. Buying the same thing back within 30 days before or after, in any account
           (an IRA or 401(k) too), is a wash sale and the loss doesn't count yet.</p>
         <div class="inline-form"><label>Show losses of at least $ <input id="harvestMin" type="number" step="50" value="100"></label></div>
         <div class="scroll-x"><table class="inv-table"><thead><tr>
-          <th class="static">Holding</th><th class="static num">Value</th><th class="static num">Cost</th><th class="static num">Loss</th><th class="static num">Tax saved</th><th class="static">Wash-sale check</th>
+          <th class="static">Holding</th><th class="static num">Value</th><th class="static num">Basis</th><th class="static num">Loss</th><th class="static num">Tax saved</th><th class="static">Wash-sale check</th>
         </tr></thead><tbody id="harvestRows"></tbody></table></div>
       </section>
 
@@ -536,7 +553,7 @@ It's price growth only, so it shows how your picks did, not your deposits or tra
         $3,000 of a net loss comes off your pay. Sales whose cost isn't known (shares bought before the 2-year history) are listed but not counted.</p>
       <div id="realizedTiles" class="inv-tiles" style="margin-bottom:10px"></div>
       <div class="scroll-x"><table class="inv-table"><thead><tr>
-        <th class="static">Date</th><th class="static">Sold</th><th class="static">Account</th><th class="static num">Shares</th><th class="static num">Proceeds</th><th class="static num">Cost</th><th class="static num">Gain</th><th class="static">Term</th><th class="static"></th>
+        <th class="static">Date</th><th class="static">Sold</th><th class="static">Account</th><th class="static num">Shares</th><th class="static num">Proceeds</th><th class="static num">Basis</th><th class="static num">Gain</th><th class="static">Term</th><th class="static"></th>
       </tr></thead><tbody id="realizedRows"></tbody></table></div>
     </section>
 
