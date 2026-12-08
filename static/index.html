@@ -43,8 +43,15 @@
   .muted { color: var(--text-2); }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
 
-  #banksBox { margin-bottom: 12px; }
-  #banksBox summary { cursor: pointer; }
+  a.button { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; color: inherit; text-decoration: none; }
+  #settingsPage { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  #settingsPage[hidden] { display: none; }
+  #dashboard[hidden] { display: none; }
+  #settingsPage p { margin: 0 0 10px; }
+  #banksBox > button { margin-top: 12px; }
+  .budget-table { max-width: 640px; }
+  .budget-table th { cursor: default; }
+  .budget-hint { font-size: 12px; margin-top: 10px; }
   #banks { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   .bank { padding: 8px 12px; font-size: 13px; }
   .bank-head { display: flex; align-items: center; gap: 8px; }
@@ -71,8 +78,6 @@
   #charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
   @media (max-width: 900px) { #charts { grid-template-columns: 1fr; } }
   .chart-head { display: flex; justify-content: space-between; align-items: baseline; }
-  #rules { margin-bottom: 12px; }
-  #rules summary { cursor: pointer; }
   #rules > button, #ruleForm { margin-top: 10px; }
   .rule { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
   .rule .muted { flex: 1; }
@@ -141,10 +146,10 @@
     <h1>Budget</h1>
     <span id="status" class="muted"></span>
     <button id="sync">Sync now</button>
-    <button id="connect" class="primary">Connect a bank</button>
+    <a id="settingsLink" class="button" href="#settings">Settings</a>
   </header>
 
-  <div class="layout">
+  <div id="dashboard" class="layout">
   <aside id="filters" class="card">
     <h2>Filters</h2>
     <input id="search" type="search" placeholder="Search merchant or description">
@@ -186,50 +191,10 @@
   </aside>
 
   <div class="content">
-  <details id="banksBox" class="card" open>
-    <summary><strong>Bank accounts</strong> <span id="banksSummary" class="muted"></span></summary>
-    <div id="banks"></div>
-  </details>
-
-  <details id="rules" class="card">
-    <summary><strong id="rulesTitle">Rules</strong>
-      <span class="muted">change how matching transactions count, like your share of rent or a friend paying you back</span></summary>
-    <div id="ruleList"></div>
-    <button id="ruleAdd">Add a rule</button>
-    <div id="ruleForm" hidden>
-      <div class="rule-grid">
-        <label>Name <input id="ruleName" placeholder="Rent, my 60%"></label>
-        <label>Description or merchant contains <input id="ruleText" placeholder="Landlord name"></label>
-        <label>Account <select id="ruleAccount"></select></label>
-        <label>Category <select id="ruleMatchCategory"></select></label>
-        <label>Direction <select id="ruleDirection">
-          <option value="any">Money in or out</option><option value="out">Money out</option><option value="in">Money in</option>
-        </select></label>
-        <label>Amount at least <input id="ruleMin" type="number" placeholder="any"></label>
-        <label>Amount at most <input id="ruleMax" type="number" placeholder="any"></label>
-        <label>Change the amount by <select id="ruleMode">
-          <option value="percent">Counting a percentage</option><option value="flat">Adding a flat amount</option>
-        </select></label>
-        <label id="rulePercentBox">Count this % <input id="rulePercent" type="number" min="0" max="100"> <span class="muted">0 ignores it</span></label>
-        <label id="ruleFlatBox">Add this amount <input id="ruleFlat" type="number" placeholder="-2000"> <span class="muted">negative makes it smaller</span></label>
-        <label>Move to category <select id="ruleCategory"></select></label>
-      </div>
-      <div id="rulePreview"></div>
-      <button id="ruleSave" class="primary">Save rule</button>
-      <button id="ruleCancel">Cancel</button>
-      <button id="ruleDelete">Delete rule</button>
-    </div>
-  </details>
-
   <details id="budgetsBox" class="card" open>
     <summary><strong>Budgets</strong> <span class="muted">· <span id="budgetsMonth"></span> ·</span> <span id="budgetsSummary" class="muted"></span></summary>
     <div id="budgetList"></div>
-    <div class="budget-form">
-      <select id="budgetCategory"><option value="">Category…</option></select>
-      <input id="budgetAmount" type="number" min="0" step="1" placeholder="Monthly limit">
-      <button id="budgetSave" class="primary">Set budget</button>
-      <span class="muted">Shows this month, or the month picked in the filters. The mark on each bar is where you'd be spending evenly.</span>
-    </div>
+    <div class="muted budget-hint">The mark on each bar is where you'd be spending evenly. <a href="#settings">Change budgets in Settings</a></div>
   </details>
 
   <details id="recurringBox" class="card" open>
@@ -391,6 +356,59 @@ Settings
     </div>
   </div>
   </div>
+  </div>
+
+  <div id="settingsPage" hidden>
+  <section id="banksBox" class="card">
+    <h2>Bank accounts <span id="banksSummary" class="muted"></span></h2>
+    <div id="banks"></div>
+    <button id="connect" class="primary">Connect a bank</button>
+  </section>
+
+  <section id="budgetSettings" class="card">
+    <h2>Budgets</h2>
+    <p class="muted">A monthly spending limit per category. Their bars are at the top of the dashboard: amber at 80%, red when you're over.</p>
+    <table class="budget-table">
+      <thead><tr><th>Category</th><th class="num">Monthly limit</th><th class="num">Spent this month</th><th></th></tr></thead>
+      <tbody id="budgetManage"></tbody>
+    </table>
+    <div class="budget-form">
+      <select id="budgetCategory"><option value="">Category…</option></select>
+      <input id="budgetAmount" type="number" min="0" step="1" placeholder="Monthly limit">
+      <button id="budgetSave" class="primary">Set budget</button>
+    </div>
+  </section>
+
+  <section id="rules" class="card">
+    <h2 id="rulesTitle">Rules</h2>
+    <p class="muted">Change how matching transactions count, like your share of rent or a friend paying you back.</p>
+    <div id="ruleList"></div>
+    <button id="ruleAdd">Add a rule</button>
+    <div id="ruleForm" hidden>
+      <div class="rule-grid">
+        <label>Name <input id="ruleName" placeholder="Rent, my 60%"></label>
+        <label>Description or merchant contains <input id="ruleText" placeholder="Landlord name"></label>
+        <label>Account <select id="ruleAccount"></select></label>
+        <label>Category <select id="ruleMatchCategory"></select></label>
+        <label>Direction <select id="ruleDirection">
+          <option value="any">Money in or out</option><option value="out">Money out</option><option value="in">Money in</option>
+        </select></label>
+        <label>Amount at least <input id="ruleMin" type="number" placeholder="any"></label>
+        <label>Amount at most <input id="ruleMax" type="number" placeholder="any"></label>
+        <label>Change the amount by <select id="ruleMode">
+          <option value="percent">Counting a percentage</option><option value="flat">Adding a flat amount</option>
+        </select></label>
+        <label id="rulePercentBox">Count this % <input id="rulePercent" type="number" min="0" max="100"> <span class="muted">0 ignores it</span></label>
+        <label id="ruleFlatBox">Add this amount <input id="ruleFlat" type="number" placeholder="-2000"> <span class="muted">negative makes it smaller</span></label>
+        <label>Move to category <select id="ruleCategory"></select></label>
+      </div>
+      <div id="rulePreview"></div>
+      <button id="ruleSave" class="primary">Save rule</button>
+      <button id="ruleCancel">Cancel</button>
+      <button id="ruleDelete">Delete rule</button>
+    </div>
+  </section>
+
   </div>
 </main>
 <script src="/static/my-relabels.js" onerror="void 0"></script>

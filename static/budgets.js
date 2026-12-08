@@ -62,12 +62,20 @@ function renderBudgets() {
           <div class="fill" style="width:${Math.min(b.used, 1) * 100}%"></div>
           ${pace !== null ? `<div class="pace" style="left:${pace * 100}%" title="Where you'd be spending evenly through the month"></div>` : ""}
         </div>
-        <div class="budget-foot">
-          <span class="note">${Math.round(b.used * 100)}% · ${note}</span>
-          <span><button class="edit" data-budget-edit="${escape(b.category)}" title="Change this budget">✎</button><button class="edit" data-budget-delete="${escape(b.category)}" title="Remove this budget">×</button></span>
-        </div>
+        <div class="note">${Math.round(b.used * 100)}% · ${note}</div>
       </div>`;
   }).join("");
+  $("budgetsBox").hidden = !rows.length;
+
+  // Settings: the same budgets as a table to change or remove.
+  const thisMonth = monthOf(ymd(now));
+  $("budgetManage").innerHTML = [...budgets].sort((a, b) => a.category.localeCompare(b.category)).map((b) => `
+    <tr>
+      <td><span class="dot" style="background:${colorOf(b.category)}"></span>${escape(b.category)}</td>
+      <td class="num">${money(b.amount)}</td>
+      <td class="num muted">${money(spentIn(thisMonth, b.category))}</td>
+      <td class="num"><button class="edit" data-budget-edit="${escape(b.category)}" title="Change this budget">✎</button><button class="edit" data-budget-delete="${escape(b.category)}" title="Remove this budget">×</button></td>
+    </tr>`).join("") || `<tr><td colspan="4" class="muted">No budgets yet. Pick a category below.</td></tr>`;
 
   // Categories to pick from: everything you spend on, plus any already budgeted.
   const select = $("budgetCategory"), current = select.value;
@@ -95,13 +103,16 @@ async function saveBudget() {
 $("budgetSave").onclick = () => saveBudget().catch((e) => setStatus(e.message));
 $("budgetAmount").onkeydown = (e) => { if (e.key === "Enter") $("budgetSave").click(); };
 $("budgetCategory").oninput = showBudgetHint;
-$("budgetList").onclick = async (e) => {
+$("budgetList").onclick = (e) => {
+  const category = e.target.dataset.budgetFilter;
+  if (!category) return;
+  $("category").value = category;
+  if (!$("month").value) { $("range").value = "month"; showRangeDates(); }
+  render();
+};
+$("budgetManage").onclick = async (e) => {
   const d = e.target.dataset;
-  if (d.budgetFilter) {
-    $("category").value = d.budgetFilter;
-    if (!$("month").value) { $("range").value = "month"; showRangeDates(); }
-    render();
-  } else if (d.budgetEdit) {
+  if (d.budgetEdit) {
     $("budgetCategory").value = d.budgetEdit;
     $("budgetAmount").value = budgets.find((b) => b.category === d.budgetEdit).amount;
     showBudgetHint();

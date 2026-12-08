@@ -111,7 +111,7 @@ function saveFilterState() {
   if (url === location.search || (url === location.pathname && !location.search)) return;
   const was = new URLSearchParams(location.search);
   const onlyTyping = [...new Set([...p.keys(), ...was.keys()])].every((k) => TYPED_FILTERS.includes(k) || p.get(k) === was.get(k));
-  history[onlyTyping ? "replaceState" : "pushState"]({ filters: true }, "", url);
+  history[onlyTyping ? "replaceState" : "pushState"]({ filters: true }, "", url + location.hash);
 }
 
 window.addEventListener("popstate", () => {
@@ -865,9 +865,18 @@ $("reset").onclick = () => {
   for (const id of Object.keys(HIDE)) $(id).checked = true;
   render();
 };
-// Remember whether the bank accounts section is open.
-$("banksBox").open = localStorage.getItem("banksOpen") !== "false";
-$("banksBox").ontoggle = () => localStorage.setItem("banksOpen", $("banksBox").open);
+// Settings (bank accounts, budgets, rules) is its own page at #settings.
+function showPage() {
+  const settings = location.hash === "#settings";
+  $("dashboard").hidden = settings;
+  $("settingsPage").hidden = !settings;
+  $("settingsLink").textContent = settings ? "← Dashboard" : "Settings";
+  $("settingsLink").href = settings ? "#" : "#settings";
+  window.scrollTo(0, 0);
+  if (!settings && load.done) render();  // charts drawn while hidden need redrawing at their real size
+}
+window.addEventListener("hashchange", showPage);
+showPage();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
 
 showRangeDates();
