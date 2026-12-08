@@ -106,6 +106,28 @@
   .link { color: var(--accent); cursor: pointer; }
   .link:hover { text-decoration: underline; }
   #empty { padding: 40px; text-align: center; }
+  #budgetsBox, #recurringBox { margin-bottom: 12px; }
+  #budgetsBox summary, #recurringBox summary { cursor: pointer; }
+  #budgetList { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px 20px; margin-top: 12px; }
+  .budget-head, .budget-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .budget-amounts { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .budget .bar { position: relative; height: 8px; border-radius: 4px; background: var(--grid); margin: 5px 0 3px; }
+  .budget .fill { height: 100%; border-radius: 4px; background: var(--flow-in); }
+  .budget.near .fill { background: var(--net); }
+  .budget.over .fill { background: var(--danger); }
+  .budget .pace { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text-2); }
+  .budget .note { font-size: 12px; color: var(--text-2); }
+  .budget.near .note, .near { color: var(--net); font-weight: 600; }
+  .budget.over .note, .over { color: var(--danger); font-weight: 600; }
+  .budget button.edit { opacity: .5; }
+  .budget:hover button.edit { opacity: 1; }
+  .budget-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .budget-form input { width: 190px; }
+  .budget-form .muted { font-size: 12px; }
+  .recurring-scroll { max-height: 420px; overflow-y: auto; margin-top: 10px; }
+  .recurring-scroll th { cursor: default; position: sticky; top: 0; background: var(--surface); }
+  .pill.flag { border-color: var(--net); color: var(--net); }
+  #recurringEmpty { padding: 20px; text-align: center; }
   .table-bar { display: flex; align-items: center; gap: 12px; margin: 8px 0; flex-wrap: wrap; }
   #tableSearch { flex: 1; min-width: 220px; max-width: none; }
   .pager { display: flex; justify-content: center; align-items: center; gap: 10px; white-space: nowrap; }
@@ -197,6 +219,28 @@
       <button id="ruleCancel">Cancel</button>
       <button id="ruleDelete">Delete rule</button>
     </div>
+  </details>
+
+  <details id="budgetsBox" class="card" open>
+    <summary><strong>Budgets</strong> <span class="muted">· <span id="budgetsMonth"></span> ·</span> <span id="budgetsSummary" class="muted"></span></summary>
+    <div id="budgetList"></div>
+    <div class="budget-form">
+      <select id="budgetCategory"><option value="">Category…</option></select>
+      <input id="budgetAmount" type="number" min="0" step="1" placeholder="Monthly limit">
+      <button id="budgetSave" class="primary">Set budget</button>
+      <span class="muted">Shows this month, or the month picked in the filters. The mark on each bar is where you'd be spending evenly.</span>
+    </div>
+  </details>
+
+  <details id="recurringBox" class="card" open>
+    <summary><strong>Recurring charges</strong> <span id="recurringSummary" class="muted"></span></summary>
+    <div class="recurring-scroll">
+      <table>
+        <thead><tr><th>Merchant</th><th>How often</th><th class="num">Last charge</th><th>Next expected</th><th class="num">Per month</th></tr></thead>
+        <tbody id="recurringRows"></tbody>
+      </table>
+    </div>
+    <div id="recurringEmpty" class="muted" hidden>No recurring charges found yet.</div>
   </details>
 
   <div id="tiles"></div>
@@ -327,6 +371,7 @@ Settings
         <span class="pageInfo muted"></span>
         <button data-page="1" title="Next page">Next ›</button>
       </div>
+      <button id="exportCsv" title="Download every transaction this table lists, all pages, as a CSV file">Export CSV</button>
     </div>
     <table>
       <thead><tr>
@@ -351,5 +396,6 @@ Settings
 <script src="/static/my-relabels.js" onerror="void 0"></script>
 <script src="/static/app.js"></script>
 <script src="/static/rules.js"></script>
+<script src="/static/budgets.js"></script>
 </body>
 </html>

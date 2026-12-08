@@ -408,6 +408,31 @@ def delete_rule(rule_id: str):
     return {"ok": True}
 
 
+# ---------- Budgets ----------
+# A monthly spending limit per category, keyed by the category's name.
+
+class Budget(BaseModel):
+    amount: float
+
+
+@app.get("/api/budgets")
+def list_budgets():
+    return sorted(db.all_docs("budgets"), key=lambda b: b["category"])
+
+
+@app.put("/api/budgets/{category}")
+def save_budget(category: str, budget: Budget):
+    doc = {"id": category, "category": category, "amount": budget.amount}
+    db.put_docs("budgets", [doc])
+    return doc
+
+
+@app.delete("/api/budgets/{category}")
+def delete_budget(category: str):
+    db.delete_docs("budgets", [category])
+    return {"ok": True}
+
+
 # ---------- Frontend ----------
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

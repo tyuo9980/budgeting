@@ -63,7 +63,7 @@ async function api(path, options = {}) {
 }
 
 async function load() {
-  const [txns, accts, items, snaps] = await Promise.all([api("/api/transactions"), api("/api/accounts"), api("/api/items"), api("/api/balances"), loadRules()]);
+  const [txns, accts, items, snaps] = await Promise.all([api("/api/transactions"), api("/api/accounts"), api("/api/items"), api("/api/balances"), loadRules(), loadBudgets()]);
   balances = snaps;
   accounts = Object.fromEntries(accts.map((a) => [a.id, a]));
   transactions = txns.map((t) => ({ ...t, accountName: accountLabel(accounts[t.account_id]) || t.institution || "" }));
@@ -340,6 +340,8 @@ function render() {
   saveFilterState();
   const rows = filtered();
   assignCategoryColors(rows);
+  renderBudgets();
+  renderRecurring();
   renderTiles(rows);
   renderNetWorth();
   renderCharts(rows);
@@ -655,14 +657,37 @@ function localTime(iso, mode) {
   return mode === "sort" ? d.toTimeString().slice(0, 8) : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-function renderTable(rows) {
+// The table's rows, all pages: the filtered rows, sorted, then narrowed by the search above the
+// table (which leaves the charts and tiles alone).
+function tableRows(rows) {
   const { key, dir } = sort;
   const value = (t) => (key === "amount" ? t.amount : key === "date" ? t.date + (t.datetime ? localTime(t.datetime, "sort") : "") : String(t[key] ?? "").toLowerCase());
   rows = [...rows].sort((a, b) => (value(a) > value(b) ? 1 : value(a) < value(b) ? -1 : 0) * dir);
-  // The search above the table narrows only the table; the charts and tiles keep using the filters.
   const q = $("tableSearch").value.trim().toLowerCase();
   if (q) rows = rows.filter((t) => [t.merchant, t.name, t.category, t.subcategory, t.accountName, money(Math.abs(t.amount)), Math.abs(t.amount).toFixed(2)]
     .some((v) => String(v ?? "").toLowerCase().includes(q)));
+  return rows;
+}
+
+// Download every row the table lists (all pages) as a spreadsheet.
+// Amount: money out is negative, money in positive, as most banks export it.
+function exportCsv() {
+  const cell = (v) => (/[",\n]/.test(String(v ?? "")) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ""));
+  const header = ["Date", "Time", "Merchant", "Description", "Category", "Subcategory", "Account", "Amount", "Bank amount", "Rule", "Pending"];
+  const lines = tableRows(filtered()).map((t) => [
+    t.date, t.datetime ? localTime(t.datetime, "sort") : "", t.merchant, t.name, t.category, t.subcategory || "", t.accountName,
+    (-t.amount).toFixed(2), t.rule ? (-t.plaid.amount).toFixed(2) : "", t.rule || "", t.pending ? "yes" : "",
+  ].map(cell).join(","));
+  const blob = new Blob([[header.join(","), ...lines].join("\r\n") + "\r\n"], { type: "text/csv" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `transactions-${ymd(new Date())}.csv` });
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function renderTable(rows) {
+  const { key, dir } = sort;
+  rows = tableRows(rows);
+  const q = $("tableSearch").value.trim().toLowerCase();
   // Back to the first page when what's listed changes; stay put when a row is edited.
   const listKey = filterState() + "|" + q + "|" + key + dir;
   if (listKey !== pageKey) { page = 0; pageKey = listKey; }
@@ -809,6 +834,7 @@ document.querySelector("thead").onclick = (e) => {
 };
 for (const id of ["search", "category", "kind", "min", "max", ...Object.keys(HIDE)]) $(id).oninput = render;
 $("tableSearch").oninput = () => renderTable(filtered());
+$("exportCsv").onclick = exportCsv;
 // Previous / Next, above and below the table. From the bottom ones, scroll back up to the top of the table.
 for (const button of document.querySelectorAll("[data-page]")) button.onclick = () => {
   page += +button.dataset.page;
