@@ -63,7 +63,7 @@ async function api(path, options = {}) {
 }
 
 async function load() {
-  const [txns, accts, items, snaps] = await Promise.all([api("/api/transactions"), api("/api/accounts"), api("/api/items"), api("/api/balances"), loadRules(), loadBudgets()]);
+  const [txns, accts, items, snaps] = await Promise.all([api("/api/transactions"), api("/api/accounts"), api("/api/items"), api("/api/balances"), loadRules(), loadBudgets(), loadMerchantRules()]);
   balances = snaps;
   accounts = Object.fromEntries(accts.map((a) => [a.id, a]));
   transactions = txns.map((t) => ({ ...t, accountName: accountLabel(accounts[t.account_id]) || t.institution || "" }));
@@ -75,6 +75,7 @@ async function load() {
   applyRules();
   renderBanks(items, accts);
   renderRules();
+  renderMerchantRules();
   fillCategories();
   fillSelect($("month"), "Pick a month", [...new Set(transactions.map((t) => monthOf(t.date)))].sort().reverse()
     .map((m) => [m, new Date(m + "-01T00:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })]));
@@ -177,6 +178,8 @@ function applyOverrides() {
   for (const t of byDate) if (t.category_override) picked[t.merchant.toLowerCase()] = { ...t.category_override, from: t.date };
   for (const t of transactions) {
     if (t.category_override) { Object.assign(t, t.category_override, { overridden: true }); continue; }
+    const rule = merchantRuleFor(t);  // your merchant categories (merchants.js)
+    if (rule) { Object.assign(t, { category: rule.category, subcategory: rule.subcategory || "", merchantRule: rule.match }); continue; }
     const pick = picked[t.merchant.toLowerCase()];
     if (pick && !["Transfer in", "Transfer out"].includes(t.category))
       Object.assign(t, { category: pick.category, subcategory: pick.subcategory, learnedFrom: pick.from });
@@ -341,6 +344,7 @@ function render() {
   const rows = filtered();
   assignCategoryColors(rows);
   renderBudgets();
+  renderCompare();
   renderRecurring();
   renderTiles(rows);
   renderNetWorth();
@@ -704,6 +708,7 @@ function renderTable(rows) {
         <button class="edit" data-edit-category="${escape(t.id)}" title="Change this transaction's category">✎</button>
         ${t.subcategory ? `<div class="muted">${escape(t.subcategory)}</div>` : ""}
         ${t.overridden ? '<span class="pill" title="You picked this category">edited</span>' : ""}
+        ${t.merchantRule ? `<span class="pill" title="Your merchant rule: anything with &quot;${escape(t.merchantRule)}&quot; goes here">rule</span>` : ""}
         ${t.learnedFrom ? `<span class="pill" title="Same category you picked for ${escape(t.merchant)} on ${t.learnedFrom}">auto</span>` : ""}</td>
       <td class="muted">${escape(t.accountName)}</td>
       <td class="num ${t.amount < 0 ? "in" : ""}">${t.amount < 0 ? "+" + money(-t.amount) : money(t.amount)}
@@ -725,27 +730,32 @@ function renderTable(rows) {
 
 // ---------- Actions ----------
 
-// Swap the category cell for a picker of every category and subcategory in your data.
+// Swap the category cell for a picker of every category and subcategory in your data, with a
+// box to make it a merchant rule (merchants.js) so every transaction from that merchant follows.
 function editCategory(button) {
   const t = transactions.find((x) => x.id === button.dataset.editCategory);
-  const subsOf = {};
-  for (const x of transactions) (subsOf[x.category] ??= new Set()).add(x.subcategory || "");
-  const option = (c, sub, label) => `<option value="${escape(c + "|" + sub)}">${label}</option>`;
-  const select = document.createElement("select");
-  select.innerHTML = `<option value="">Choose a category…</option>` +
+  const box = document.createElement("div");
+  box.className = "category-edit";
+  box.innerHTML = `<select><option value="">Choose a category…</option>` +
     (t.category_override ? `<option value="reset">Back to the bank's category</option>` : "") +
-    Object.keys(subsOf).sort().map((c) => option(c, "", escape(c)) +
-      [...subsOf[c]].filter(Boolean).sort().map((sub) => option(c, sub, "&nbsp;&nbsp;&nbsp;" + escape(sub))).join("")).join("") +
-    `<option value="new">New category…</option>`;
-  button.closest("td").replaceChildren(select);
+    categoryOptions() + `<option value="new">New category…</option></select>
+    <label class="muted"><input type="checkbox"> Every ${escape(t.merchant)} transaction, now and later</label>`;
+  const [select, every] = box.querySelectorAll("select, input");
+  button.closest("td").replaceChildren(box);
   select.focus();
-  select.onblur = () => render();
+  // Leaving the picker (but not for its own checkbox) puts the cell back.
+  box.addEventListener("focusout", (e) => { if (!box.contains(e.relatedTarget)) setTimeout(() => box.isConnected && !box.contains(document.activeElement) && render()); });
   select.onchange = async () => {
     let [category, subcategory] = select.value.split("|");
     if (select.value === "new") {
-      category = prompt("Category name");
-      if (!category) return render();
-      subcategory = prompt("Subcategory (optional)") || "";
+      const picked = askNewCategory();
+      if (!picked) return render();
+      [category, subcategory] = picked;
+    }
+    if (every.checked && select.value !== "reset") {
+      // A category picked by hand beats a rule, so drop this one's pick and let the rule cover it.
+      if (t.category_override) await api(`/api/transactions/${t.id}/category`, { method: "PUT", body: "{}" });
+      return saveMerchantRule({ id: crypto.randomUUID(), match: t.merchant, category, subcategory: subcategory || null });
     }
     const body = select.value === "reset" ? {} : { category, subcategory: subcategory || null };
     await api(`/api/transactions/${t.id}/category`, { method: "PUT", body: JSON.stringify(body) });

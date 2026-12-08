@@ -145,6 +145,25 @@
   .recurring-scroll th { cursor: default; position: sticky; top: 0; background: var(--surface); }
   .pill.flag { border-color: var(--net); color: var(--net); }
   #recurringEmpty { padding: 20px; text-align: center; }
+  #compareBox { margin-bottom: 12px; }
+  #compareBox summary { cursor: pointer; }
+  .compare-bar { display: flex; gap: 10px; align-items: center; margin: 10px 0 4px; }
+  .compare-table th { cursor: default; }
+  .compare-table td.change { white-space: nowrap; }
+  .compare-table tr.up td.change { color: var(--danger); font-weight: 600; }
+  .compare-table tr.down td.change { color: var(--income); font-weight: 600; }
+  .compare-table tfoot td { border-bottom: none; }
+  .change-bar { width: 30%; position: relative; }
+  .change-bar div { position: absolute; top: 50%; height: 8px; margin-top: -4px; border-radius: 3px; }
+  .change-bar .pos { left: 50%; background: var(--spent); }
+  .change-bar .neg { right: 50%; background: var(--flow-in); }
+  .pill.jump-up { border-color: var(--danger); color: var(--danger); }
+  .pill.jump-down { border-color: var(--income); color: var(--income); }
+  .merchant-table { margin-bottom: 10px; }
+  .merchant-table th { cursor: default; }
+  #merchantForm, #merchantSuggestions { margin-top: 12px; }
+  .category-edit { display: flex; flex-direction: column; gap: 4px; }
+  .category-edit label { font-size: 12px; display: flex; gap: 4px; align-items: center; }
   .table-bar { display: flex; align-items: center; gap: 12px; margin: 8px 0; flex-wrap: wrap; }
   #tableSearch { flex: 1; min-width: 220px; max-width: none; }
   .pager { display: flex; justify-content: center; align-items: center; gap: 10px; white-space: nowrap; }
@@ -168,6 +187,7 @@
     <nav id="settingsTabs" hidden>
       <a href="#settings/banks" data-tab="banks">Bank accounts</a>
       <a href="#settings/budgets" data-tab="budgets">Budgets</a>
+      <a href="#settings/merchants" data-tab="merchants">Merchant categories</a>
       <a href="#settings/rules" data-tab="rules">Rules</a>
     </nav>
     <div id="filterControls">
@@ -217,6 +237,19 @@
     <summary><strong>Budgets</strong> <span class="muted">· <span id="budgetsMonth"></span> ·</span> <span id="budgetsSummary" class="muted"></span></summary>
     <div id="budgetList"></div>
     <div class="muted budget-hint">The mark on each bar is where you'd be spending evenly. <a href="#settings/budgets">Change budgets in Settings</a></div>
+  </details>
+
+  <details id="compareBox" class="card" open>
+    <summary><strong>Month over month</strong> <span id="compareSummary" class="muted"></span></summary>
+    <div class="compare-bar">
+      <select id="compareMonth"></select>
+      <span id="compareLabel" class="muted"></span>
+    </div>
+    <table class="compare-table">
+      <thead><tr id="compareHead"></tr></thead>
+      <tbody id="compareRows"></tbody>
+      <tfoot><tr id="compareTotal"></tr></tfoot>
+    </table>
   </details>
 
   <details id="recurringBox" class="card" open>
@@ -400,6 +433,32 @@ Settings
     </div>
   </section>
 
+  <section id="merchantSettings" class="card" data-tab="merchants">
+    <h2>Merchant categories</h2>
+    <p class="muted">Put every transaction from a merchant in the category you want, past and future. A rule matches text in the
+      merchant or description, and the longest match wins, so "Amazon Prime" beats "Amazon". A category you pick for a single
+      transaction still beats a rule. You can also make one from the table: click ✎ on a transaction and tick "Every … transaction".</p>
+    <table class="merchant-table">
+      <thead><tr><th>Merchant or description contains</th><th>Category</th><th class="num">Transactions</th><th></th></tr></thead>
+      <tbody id="merchantRuleList"></tbody>
+    </table>
+    <button id="merchantAdd">Add a merchant rule</button>
+    <div id="merchantForm" hidden>
+      <div class="rule-grid">
+        <label>Merchant or description contains <input id="merchantMatch" placeholder="Trader Joe"></label>
+        <label>Category <select id="merchantCategory"></select></label>
+      </div>
+      <div id="merchantPreview"></div>
+      <button id="merchantSave" class="primary">Save</button>
+      <button id="merchantCancel">Cancel</button>
+    </div>
+    <div id="merchantSuggestions" hidden>
+      <h2>From your edits</h2>
+      <p class="muted">Merchants you recategorized by hand. Their other transactions already follow your latest pick; a rule makes it explicit.</p>
+      <div id="merchantSuggestionList"></div>
+    </div>
+  </section>
+
   <section id="rules" class="card" data-tab="rules">
     <h2 id="rulesTitle">Rules</h2>
     <p class="muted">Change how matching transactions count, like your share of rent or a friend paying you back.</p>
@@ -437,5 +496,7 @@ Settings
 <script src="/static/app.js"></script>
 <script src="/static/rules.js"></script>
 <script src="/static/budgets.js"></script>
+<script src="/static/merchants.js"></script>
+<script src="/static/compare.js"></script>
 </body>
 </html>

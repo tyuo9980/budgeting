@@ -433,6 +433,35 @@ def delete_budget(category: str):
     return {"ok": True}
 
 
+# ---------- Merchant categories ----------
+# "Anything from this merchant goes in this category", for past and future transactions.
+# Applied in the browser, like the rules.
+
+class MerchantRule(BaseModel):
+    match: str
+    category: str
+    subcategory: str | None = None
+
+
+@app.get("/api/merchant-rules")
+def list_merchant_rules():
+    return sorted(db.all_docs("merchant_rules"), key=lambda r: r["match"].lower())
+
+
+@app.put("/api/merchant-rules/{rule_id}")
+def save_merchant_rule(rule_id: str, rule: MerchantRule):
+    old = db.get_doc("merchant_rules", rule_id) or {}
+    doc = {"id": rule_id, **rule.model_dump(), "created": old.get("created") or datetime.now().isoformat(timespec="seconds")}
+    db.put_docs("merchant_rules", [doc])
+    return doc
+
+
+@app.delete("/api/merchant-rules/{rule_id}")
+def delete_merchant_rule(rule_id: str):
+    db.delete_docs("merchant_rules", [rule_id])
+    return {"ok": True}
+
+
 # ---------- Frontend ----------
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
