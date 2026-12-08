@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import db
+import investments
 from plaid_client import PlaidError, call
 
 load_dotenv()
@@ -211,6 +212,48 @@ def sync_investments(item):
     return len(found)
 
 
+def to_holding(h, security, account, item):
+    return {
+        "id": f"{h['account_id']}:{h['security_id']}",
+        "item_id": item["id"],
+        "account_id": h["account_id"],
+        "institution": item.get("institution"),
+        "account_name": (account or {}).get("name"),
+        "account_subtype": (account or {}).get("subtype"),
+        "tax": investments.tax_treatment((account or {}).get("subtype")),
+        "security_id": h["security_id"],
+        "ticker": security.get("ticker_symbol"),
+        "name": security.get("name") or security.get("ticker_symbol") or "Unknown",
+        "type": security.get("type"),
+        "cash_equivalent": bool(security.get("is_cash_equivalent")),
+        "quantity": h["quantity"],
+        "price": h["institution_price"],
+        "price_as_of": h.get("institution_price_as_of") or security.get("close_price_as_of"),
+        "value": h["institution_value"],
+        "cost_basis": h.get("cost_basis"),
+        "currency": h.get("iso_currency_code"),
+    }
+
+
+def sync_holdings(item):
+    """Replace this bank's holdings with what it reports today. Returns how many, or a note."""
+    try:
+        resp = call("/investments/holdings/get", access_token=item["access_token"])
+    except PlaidError as e:
+        if e.code == "ADDITIONAL_CONSENT_REQUIRED":
+            item["needs_investments_consent"] = True
+            return "needs approval"
+        if e.code in ("PRODUCT_NOT_READY", "NO_INVESTMENT_ACCOUNTS", "PRODUCTS_NOT_SUPPORTED"):
+            return e.code.lower().replace("_", " ")
+        raise
+    securities = {s["security_id"]: s for s in resp["securities"]}
+    accounts = {a["id"]: a for a in db.all_docs("accounts")}
+    docs = [to_holding(h, securities.get(h["security_id"], {}), accounts.get(h["account_id"]), item) for h in resp["holdings"]]
+    db.delete_docs("holdings", [h["id"] for h in db.all_docs("holdings") if h["item_id"] == item["id"]])
+    db.put_docs("holdings", docs)
+    return len(docs)
+
+
 def save_balances():
     """Save every account's balance after each sync, so net worth has a history.
     Plaid only gives today's balances, so the history starts the first time this runs."""
@@ -229,6 +272,7 @@ def sync_all():
                 accounts = [a for a in db.all_docs("accounts") if a["item_id"] == item["id"]]
                 if any(a["type"] == "investment" for a in accounts):
                     result["investments"] = sync_investments(item)
+                    result["holdings"] = sync_holdings(item)
                 results[item.get("institution") or item["id"]] = result
                 item["last_error"] = None
             except Exception as e:  # keep going with the other banks
@@ -339,7 +383,7 @@ def remove_item(item_id: str):
     if not item:
         raise HTTPException(404)
     call("/item/remove", access_token=item["access_token"])
-    for table in ("transactions", "accounts"):
+    for table in ("transactions", "accounts", "holdings"):
         db.delete_docs(table, [d["id"] for d in db.all_docs(table) if d["item_id"] == item_id])
     db.delete_docs("items", [item_id])
     return {"ok": True}
@@ -383,6 +427,43 @@ def list_accounts():
 def list_balances():
     """Every sync's balances, oldest first."""
     return sorted(db.all_docs("balances"), key=lambda b: b.get("time") or b["date"])
+
+
+# ---------- Investments ----------
+
+def holdings_with_overrides():
+    """Holdings, with any cost basis you typed in (Plaid has none for some, like RSUs) in place of the broker's."""
+    mine = (db.get_doc("settings", "investments") or {}).get("basis") or {}
+    out = []
+    for h in db.all_docs("holdings"):
+        if h["id"] in mine:
+            h = {**h, "cost_basis": mine[h["id"]], "basis_from_you": True}
+        out.append(h)
+    return out
+
+
+@app.get("/api/investments")
+def investment_summary():
+    """Holdings with their estimated tax lots, sales in taxable accounts, and buys in the last 30 days."""
+    return investments.analyze(holdings_with_overrides(), db.all_docs("transactions"))
+
+
+@app.get("/api/investments/history")
+def investment_history():
+    """Today's holdings priced over the past 2 years, next to the S&P 500."""
+    return investments.history(holdings_with_overrides())
+
+
+@app.get("/api/settings/{key}")
+def get_settings(key: str):
+    return db.get_doc("settings", key) or {"id": key}
+
+
+@app.put("/api/settings/{key}")
+def save_settings(key: str, doc: dict):
+    doc["id"] = key
+    db.put_docs("settings", [doc])
+    return doc
 
 
 # ---------- Rules ----------

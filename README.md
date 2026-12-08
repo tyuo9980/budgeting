@@ -35,11 +35,23 @@ day at `SYNC_AT` (default 06:00 on your PC's clock) while it's running, and when
 ## Files
 
 - `app.py`: the API and the sync logic
+- `investments.py`: tax lots, realized gains and price history for the Investments page
 - `plaid_client.py`: a few lines that POST to Plaid
 - `db.py`: stores everything as JSON documents in SQLite (tables: items, accounts, transactions)
 - `static/`: the page (`index.html`) and its script (`app.js`), using Chart.js
 
 `budget.db` holds your bank access tokens, so keep it private. Both it and `.env` are in `.gitignore`.
+
+## Investments
+
+The Investments page shows holdings from Plaid's `/investments/holdings/get` (refreshed on every sync),
+their growth against cost basis, how today's holdings did next to the S&P 500 (daily prices from Yahoo Finance),
+and tax planning: loss harvesting with wash-sale checks, lots turning long term soon, a sale planner by lot, and
+realized gains. Plaid doesn't send tax lots, so they're rebuilt from the last 2 years of buys and sells, oldest
+sold first; your broker's lot list wins if they differ. Tax rates, projection inputs, and any cost basis you type
+in are saved in the `settings` table.
+
+To try changes on a copy of your data, point the app at another file: `BUDGET_DB=/path/to/copy.db`.
 
 ## Your own fixes
 

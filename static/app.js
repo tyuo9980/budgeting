@@ -82,6 +82,7 @@ async function load() {
   if (!load.done) applyFilterState(new URLSearchParams(location.search));  // first load: filters from the address
   load.done = true;
   render();
+  if (location.hash.startsWith("#investments")) showInvestments();
 }
 
 // ---------- Back button ----------
@@ -193,6 +194,10 @@ function applyOverrides() {
 
 // What a transaction adds to savings: money in is positive.
 const savedAmount = (t) => -t.plaid.amount;
+// Savings counts everyday accounts (not money moving between your own), 401(k) contributions and vests.
+const OWN_MOVES = ["Credit card payment", "Investment and retirement funds", "Account transfer", "Savings"];
+const countsAsSaving = (t) => (["checking", "savings", "credit card"].includes(accounts[t.account_id]?.subtype) &&
+  !OWN_MOVES.includes(t.plaid.subcategory)) || t.subcategory === "Retirement contribution" || t.subcategory === "Stock vesting";
 
 // Fixes for things Plaid labels wrong, applied before rules (so every chart, including savings, sees them).
 // Your own list lives in static/my-relabels.js, which isn't in git (see my-relabels.example.js).
@@ -451,11 +456,8 @@ function renderCharts(rows) {
   //  - 401(k) contributions,
   //  - stock vests, counting only the shares you keep after shares are sold to cover tax.
   // Paying a card or sending cash to a brokerage isn't saving or spending: the card charges themselves count.
-  const OWN_MOVES = ["Credit card payment", "Investment and retirement funds", "Account transfer", "Savings"];
-  const isEveryday = (t) => ["checking", "savings", "credit card"].includes(accounts[t.account_id]?.subtype) &&
-    !OWN_MOVES.includes(t.plaid.subcategory);
   const inView = filtered({ keepTransfers: true });
-  const saved = inView.filter((t) => isEveryday(t) || t.subcategory === "Retirement contribution" || t.subcategory === "Stock vesting");
+  const saved = inView.filter(countsAsSaving);
   const netBy = {};
   for (const t of saved) { const b = monthOf(t.date); netBy[b] = (netBy[b] || 0) + savedAmount(t); }
   const cashBuckets = allMonths(saved);
@@ -880,11 +882,11 @@ $("reset").onclick = () => {
   for (const id of Object.keys(HIDE)) $(id).checked = true;
   render();
 };
-// Pages, picked in the sidebar: the dashboard (no hash), #compare, #recurring, and #settings with a
+// Pages, picked in the sidebar: the dashboard (no hash), #compare, #recurring, #investments, and #settings with a
 // tab for each section: #settings/banks, #settings/budgets, #settings/merchants, #settings/rules.
 function showPage(forced) {
   const [page, tab = "banks"] = (typeof forced === "string" ? forced : location.hash.slice(1)).split("/");
-  const pages = { "": "dashboard", compare: "comparePage", recurring: "recurringPage", settings: "settingsPage" };
+  const pages = { "": "dashboard", compare: "comparePage", recurring: "recurringPage", investments: "investmentsPage", settings: "settingsPage" };
   const current = pages[page] ? page : "";
   for (const [key, id] of Object.entries(pages)) $(id).hidden = key !== current;
   $("filterControls").hidden = current !== "";
@@ -894,7 +896,8 @@ function showPage(forced) {
   for (const a of document.querySelectorAll("#pageNav > a")) a.classList.toggle("active", a.dataset.page === current);
   for (const a of document.querySelectorAll("#settingsTabs a")) a.classList.toggle("active", a.dataset.tab === tab);
   window.scrollTo(0, 0);
-  if (current === "" && load.done && !leavingPage) render();  // charts drawn while hidden need redrawing at their real size
+  if (current === "" && load.done && !leavingPage) render();
+  if (current === "investments" && load.done) showInvestments();  // charts drawn while hidden need redrawing at their real size
 }
 // Show the dashboard from another page, for a click that also sets filters and then renders: that
 // render saves the new address, filters and all, as one step Back can undo. (Changing the hash here

@@ -4,11 +4,13 @@ Each table is just (id, data) where data is a JSON document.
 That keeps the schema out of the way: change what you store any time.
 """
 import json
+import os
 import sqlite3
 from pathlib import Path
 
-DB_PATH = Path(__file__).parent / "budget.db"
-TABLES = ("items", "accounts", "transactions", "rules", "balances", "budgets", "merchant_rules")
+DB_PATH = Path(os.getenv("BUDGET_DB") or Path(__file__).parent / "budget.db")  # BUDGET_DB: try things on a copy
+TABLES = ("items", "accounts", "transactions", "rules", "balances", "budgets", "merchant_rules",
+          "holdings", "settings")
 
 
 def connect():

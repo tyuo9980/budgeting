@@ -173,6 +173,38 @@
   .pager { display: flex; justify-content: center; align-items: center; gap: 10px; white-space: nowrap; }
   .pager.bottom { padding-top: 12px; }
   .pager[hidden] { display: none; }
+
+  /* Investments */
+  #investmentsPage { display: flex; flex-direction: column; gap: 12px; }
+  #investmentsPage[hidden] { display: none; }
+  .inv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .tile .sub { font-size: 12px; color: var(--text-2); }
+  .gain { color: var(--income); }
+  .loss { color: var(--danger); }
+  .inv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1100px) { .inv-grid { grid-template-columns: 1fr; } }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; padding: 4px 10px; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .inv-table { font-size: 13px; }
+  .inv-table th { cursor: pointer; }
+  .inv-table th.static { cursor: default; }
+  .inv-table td { padding: 6px 8px; }
+  .inv-table td.num { white-space: nowrap; }
+  .pill.taxable { border-color: var(--accent); color: var(--accent); }
+  .pill.short { border-color: var(--net); color: var(--net); }
+  .pill.long { border-color: var(--income); color: var(--income); }
+  .inv-table .pill { white-space: nowrap; }
+  .pill.warn { border-color: var(--danger); color: var(--danger); }
+  .inline-form { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin: 8px 0 10px; }
+  .inline-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+  .inline-form input { width: 110px; color: var(--text); }
+  .inline-form select { color: var(--text); }
+  .note { font-size: 12px; color: var(--text-2); margin-top: 8px; }
+  .warn-box { border-left: 3px solid var(--danger); padding: 6px 10px; margin: 8px 0; font-size: 13px; background: var(--bg); }
+  .bar-split { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--grid); min-width: 60px; }
+  .bar-split .s { background: var(--net); } .bar-split .l { background: var(--income); }
+  .scroll-x { overflow-x: auto; }
 </style>
 </head>
 <body>
@@ -192,6 +224,7 @@
       <a href="#" data-page="">Dashboard</a>
       <a href="#compare" data-page="compare">Month over month</a>
       <a href="#recurring" data-page="recurring">Recurring charges</a>
+      <a href="#investments" data-page="investments">Investments</a>
       <a href="#settings/banks" data-page="settings">Settings</a>
       <div id="settingsTabs" hidden>
         <a href="#settings/banks" data-tab="banks">Bank accounts</a>
@@ -433,6 +466,97 @@ Settings
   </section>
   </div>
 
+
+  <div id="investmentsPage" class="page" hidden>
+    <div id="invStatus" class="muted"></div>
+    <div id="invTiles" class="inv-tiles"></div>
+
+    <section class="card">
+      <div class="chart-head"><h2>Your investments vs the S&amp;P 500 <span class="info" tabindex="0" data-tip="How today's holdings would have grown if you'd held them the whole time, next to the S&amp;P 500, both starting at 0% on the first day shown.
+
+It's price growth only, so it shows how your picks did, not your deposits or trades. Dividends aren't counted on either line.
+
+401(k) target-date funds with no public ticker use Vanguard's matching public fund as a stand-in.">ⓘ</span></h2>
+        <div class="seg" id="perfRange">
+          <button data-range="1m">1M</button><button data-range="3m">3M</button><button data-range="6m">6M</button>
+          <button data-range="ytd">YTD</button><button data-range="1y" class="on">1Y</button><button data-range="2y">2Y</button>
+        </div></div>
+      <div id="perfSummary" class="muted" style="margin: 4px 0 8px"></div>
+      <div class="chart-box"><canvas id="perfChart"></canvas></div>
+      <div id="perfNote" class="note"></div>
+    </section>
+
+    <section class="card">
+      <div class="chart-head"><h2>Holdings <span id="holdingsSummary" class="muted"></span></h2>
+        <div class="seg" id="holdingsScope"><button data-scope="all" class="on">All accounts</button><button data-scope="taxable">Taxable only</button></div></div>
+      <p class="muted">Growth is value minus what you paid (cost basis). Short term means held a year or less, taxed like pay;
+        long term is taxed at the lower capital gains rate. "vs S&amp;P 500" is how shares bought in the last 2 years did against
+        the same money put in the S&amp;P 500 on the same days.</p>
+      <div class="scroll-x"><table class="inv-table">
+        <thead><tr id="holdingsHead"></tr></thead>
+        <tbody id="holdingsRows"></tbody>
+      </table></div>
+      <div class="note">Short and long term come from the last 2 years of buys and sells, oldest sold first, so they're an estimate.</div>
+    </section>
+
+    <section class="card">
+      <h2>Tax rates <span class="muted">used for every estimate on this page</span></h2>
+      <div class="inline-form">
+        <label>Short-term rate % <input id="rateShort" type="number" step="0.1"></label>
+        <label>Long-term rate % <input id="rateLong" type="number" step="0.1"></label>
+        <label>401(k)/IRA withdrawals % <input id="rateRetire" type="number" step="0.1"></label>
+        <span class="muted" style="font-size:12px">Federal plus state. Short term is your top income tax rate; long term your capital gains rate, plus 3.8% if you pay the net investment income tax.</span>
+      </div>
+    </section>
+
+      <section class="card">
+        <h2>Tax-loss harvesting <span id="harvestSummary" class="muted"></span></h2>
+        <p class="muted">Holdings in taxable accounts worth less than you paid. Selling them books a loss that cancels out gains, and up to
+          $3,000 a year of pay; the rest carries forward. Buying the same thing back within 30 days before or after, in any account
+          (an IRA or 401(k) too), is a wash sale and the loss doesn't count yet.</p>
+        <div class="inline-form"><label>Show losses of at least $ <input id="harvestMin" type="number" step="50" value="100"></label></div>
+        <div class="scroll-x"><table class="inv-table"><thead><tr>
+          <th class="static">Holding</th><th class="static num">Value</th><th class="static num">Cost</th><th class="static num">Loss</th><th class="static num">Tax saved</th><th class="static">Wash-sale check</th>
+        </tr></thead><tbody id="harvestRows"></tbody></table></div>
+      </section>
+
+      <section class="card">
+        <h2>Going long term soon</h2>
+        <p class="muted">Shares at a gain that turn long term in the next 90 days. Waiting until the date shown taxes the gain at the
+          long-term rate instead of the short-term one.</p>
+        <div class="scroll-x"><table class="inv-table"><thead><tr>
+          <th class="static">Holding</th><th class="static">Bought</th><th class="static">Long term on</th><th class="static num">Days left</th><th class="static num">Gain</th><th class="static num">Saved by waiting</th>
+        </tr></thead><tbody id="soonRows"></tbody></table></div>
+      </section>
+
+    <section class="card">
+      <div class="chart-head"><h2>Realized gains <span id="realizedSummary" class="muted"></span></h2>
+        <select id="realizedYear"></select></div>
+      <p class="muted">Sales in taxable accounts. Short- and long-term gains and losses net out the way the IRS does it, and up to
+        $3,000 of a net loss comes off your pay. Sales whose cost isn't known (shares bought before the 2-year history) are listed but not counted.</p>
+      <div id="realizedTiles" class="inv-tiles" style="margin-bottom:10px"></div>
+      <div class="scroll-x"><table class="inv-table"><thead><tr>
+        <th class="static">Date</th><th class="static">Sold</th><th class="static">Account</th><th class="static num">Shares</th><th class="static num">Proceeds</th><th class="static num">Cost</th><th class="static num">Gain</th><th class="static">Term</th><th class="static"></th>
+      </tr></thead><tbody id="realizedRows"></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <div class="chart-head"><h2>Net worth projection <span id="projTotal" class="muted"></span></h2></div>
+      <div class="inline-form">
+        <label>Saved per year $ <input id="projSave" type="number" step="1000"></label>
+        <label>Yearly return % <input id="projReturn" type="number" step="0.5"></label>
+        <label>Years <input id="projYears" type="number" min="1" max="60"></label>
+        <label>Inflation % <input id="projInflation" type="number" step="0.1"></label>
+        <label class="check" style="flex-direction:row;align-items:center"><input id="projReal" type="checkbox" style="width:auto"> In today's dollars</label>
+      </div>
+      <div id="projSummary" class="muted" style="margin-bottom:8px"></div>
+      <div class="chart-box"><canvas id="projChart"></canvas></div>
+      <div class="note">Starts from today's net worth. "Saved per year" starts at what you saved over the last 12 months (cash and
+        cards, 401(k) contributions and vested stock, like Cumulative savings on the dashboard). The band shows 2% lower and higher returns.
+        After tax counts the tax you'd owe selling everything in taxable accounts today and withdrawing 401(k)/IRA money at the rate above.</div>
+    </section>
+  </div>
+
   <div id="settingsPage" hidden>
   <section id="banksBox" class="card" data-tab="banks">
     <h2>Bank accounts <span id="banksSummary" class="muted"></span></h2>
@@ -519,5 +643,6 @@ Settings
 <script src="/static/budgets.js"></script>
 <script src="/static/merchants.js"></script>
 <script src="/static/compare.js"></script>
+<script src="/static/investments.js"></script>
 </body>
 </html>
