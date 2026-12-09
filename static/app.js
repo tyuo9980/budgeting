@@ -149,6 +149,7 @@ function netVests() {
   for (const t of transactions.filter((t) => t.subcategory === "Stock vesting")) {
     const kept = transactions.find((k) => k.id !== t.id && k.merchant === t.merchant && k.amount === 0 &&
       k.quantity > 0 && k.quantity < t.quantity && days(k.date, t.date) <= 5);
+    t.grossAmount = t.amount;  // every share that vested, at the vest price: the pre-tax value
     if (kept) t.amount = Math.round(t.amount * kept.quantity / t.quantity * 100) / 100;
   }
 }
@@ -722,7 +723,7 @@ function renderTable(rows) {
         ${t.rule ? `<div class="muted" title="Changed by the rule '${escape(t.rule)}'"><s>${t.plaid.amount < 0 ? "+" + money(-t.plaid.amount) : money(t.plaid.amount)}</s> · ${escape(t.rule)}</div>` : ""}</td>
     </tr>`).join("");
   $("count").textContent = rows.length > PAGE_SIZE ? `${start + 1}–${Math.min(start + PAGE_SIZE, rows.length)} of ${rows.length}` : `${rows.length} shown`;
-  for (const pager of document.querySelectorAll(".pager")) {
+  for (const pager of document.querySelectorAll(".pager:not(.tpager)")) {
     pager.hidden = pages <= 1;
     pager.querySelector(".pageInfo").textContent = `Page ${page + 1} of ${pages}`;
     pager.querySelector('[data-page="-1"]').disabled = page === 0;
@@ -898,6 +899,7 @@ function showPage(forced) {
   $("reset").hidden = current !== "";
   $("settingsTabs").hidden = current !== "settings";
   $("investControls").hidden = current !== "investments";
+  $("taxControls").hidden = current !== "taxes";
   for (const el of document.querySelectorAll("#settingsPage section[data-tab]")) el.hidden = el.dataset.tab !== tab;
   for (const a of document.querySelectorAll("#pageNav > a")) a.classList.toggle("active", a.dataset.page === current);
   for (const a of document.querySelectorAll("#settingsTabs a")) a.classList.toggle("active", a.dataset.tab === tab);
@@ -925,6 +927,24 @@ function showTxTab(tab) {
 }
 $("txTabs").onclick = (e) => { if (e.target.dataset.tab) showTxTab(e.target.dataset.tab); };
 showTxTab(localStorage.getItem("txTab"));
+// Info tooltips: an ⓘ whose box shows a heading per section and bullets whose wrapped lines line up.
+// The text is lines: "• " starts a bullet, anything else is a heading.
+function tipRows(text) {
+  return text.split("\n").map((l) => l.trim()).filter(Boolean).map((l) =>
+    l.startsWith("•") ? `<div class="b">${escape(l.replace(/^•\s*/, ""))}</div>` : `<div class="h">${escape(l)}</div>`).join("");
+}
+const tipHtml = (text) => `<span class="info" tabindex="0">ⓘ<span class="tip">${tipRows(text)}</span></span>`;
+for (const el of document.querySelectorAll(".info[data-tip]")) el.insertAdjacentHTML("beforeend", `<span class="tip">${tipRows(el.dataset.tip)}</span>`);
+// The box is fixed to the window (so a scrolling panel can't clip it), just under the ⓘ, kept on screen.
+function placeTip(e) {
+  const icon = e.target.closest?.(".info"), tip = icon?.querySelector(".tip");
+  if (!tip) return;
+  const r = icon.getBoundingClientRect(), w = document.documentElement.clientWidth;
+  tip.style.left = `${Math.max(8, Math.min(r.left, w - 8 - tip.offsetWidth))}px`;
+  tip.style.top = `${r.bottom + 4}px`;
+}
+document.addEventListener("mouseover", placeTip);
+document.addEventListener("focusin", placeTip);
 window.addEventListener("hashchange", showPage);
 showPage();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);

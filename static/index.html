@@ -28,7 +28,7 @@
   }
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
-  main { max-width: 1560px; margin: 0 auto; padding: 20px; }
+  main { max-width: 1560px; margin: 0 auto; padding: 12px 20px; }  /* top and bottom match the floating sidebar's 12px */
   .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 12px; align-items: start; }
   .content { min-width: 0; }
   @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } #filters { position: static; max-height: none; } }
@@ -84,7 +84,7 @@
   .bank button.invest { border: 1px solid var(--accent); color: var(--accent); padding: 1px 8px; }
 
   /* Filters sit in a side panel that stays put while the page scrolls. */
-  #filters { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto;
+  #filters { position: sticky; top: 12px; z-index: 30; max-height: calc(100vh - 24px); overflow-y: auto;
              display: flex; flex-direction: column; gap: 8px; }
   #filters input, #filters select { width: 100%; max-width: none; }
   #filters .field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
@@ -113,12 +113,14 @@
   #rulePreview { font-size: 12px; margin-bottom: 10px; }
   .card.wide { grid-column: 1 / -1; }
   .info { position: relative; display: inline-block; color: var(--text-2); font-weight: 400; cursor: help; }
-  .info:hover::after, .info:focus::after {
-    content: attr(data-tip); position: absolute; left: 0; top: 1.6em; z-index: 10; width: 340px;
-    white-space: pre-line; font-size: 12px; line-height: 1.45; color: var(--text);
+  .info .tip { display: none; position: fixed; left: 0; top: 0; z-index: 10; width: max-content; max-width: min(560px, 80vw);
+    font-size: 12px; font-weight: 400; line-height: 1.45; color: var(--text); text-align: left; white-space: normal;
     background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, .25);
-  }
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+  .info:hover .tip, .info:focus .tip { display: block; }
+  .info .tip .h { font-weight: 600; margin-top: 6px; } .info .tip .h:first-child { margin-top: 0; }
+  .info .tip .b { position: relative; padding-left: 1em; }  /* wrapped lines line up after the bullet */
+  .info .tip .b::before { content: "•"; position: absolute; left: .1em; }
   .chart-box { position: relative; height: 280px; }
 
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -180,8 +182,8 @@
   .pager[hidden] { display: none; }
 
   /* Investments */
-  #investmentsPage { display: flex; flex-direction: column; gap: 12px; }
-  #investmentsPage[hidden] { display: none; }
+  #investmentsPage, #taxPage { display: flex; flex-direction: column; gap: 12px; }
+  #investmentsPage[hidden], #taxPage[hidden] { display: none; }
   .inv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
   .tile .sub { font-size: 12px; color: var(--text-2); }
   .gain { color: var(--income); }
@@ -209,17 +211,47 @@
   .warn-box { border-left: 3px solid var(--danger); padding: 6px 10px; margin: 8px 0; font-size: 13px; background: var(--bg); }
   .bar-split { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--grid); min-width: 60px; }
   .bar-split .s { background: var(--net); } .bar-split .l { background: var(--income); }
-  .brk { margin: 6px 0 14px; }
-  .brk-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 10px; }
+  .brk { position: relative; margin: 6px 0 14px; }
+  .brk-row { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 8px; }
   .brk-row .name { font-size: 12px; color: var(--text-2); }
-  .brk-track { position: relative; height: 34px; border-radius: 4px; overflow: hidden; background: var(--grid); }
-  .brk-zone { position: absolute; top: 0; bottom: 0; border-right: 1px solid var(--surface); font-size: 11px; color: var(--text-2);
-    padding: 2px 4px; white-space: nowrap; overflow: hidden; }
-  .brk-fill { position: absolute; bottom: 0; height: 12px; }
-  .brk-fill.ord { background: var(--savings); } .brk-fill.ltd { background: var(--income); }
+  .brk-track { position: relative; height: 34px; }
+  .brk-zone { position: absolute; top: 0; bottom: 0; border-radius: 4px; box-shadow: inset -2px 0 0 var(--surface);
+    font-size: 11px; color: var(--text-2); padding: 3px 5px; white-space: nowrap; overflow: hidden; cursor: default; }
+  .brk-zone.on { color: var(--text); }
+  .brk-zone:hover { background: color-mix(in srgb, var(--accent) 55%, transparent) !important; color: var(--text); outline: 1px solid var(--accent); z-index: 1; }
+  .brk-fill { position: absolute; bottom: 0; height: 10px; pointer-events: none; z-index: 2; }
+  .brk-fill.ord { background: var(--savings); } .brk-fill.ord.dim { opacity: .35; } .brk-fill.ltd { background: var(--income); }
   .brk-fill.plan { background: repeating-linear-gradient(45deg, var(--net) 0 4px, transparent 4px 7px); }
-  .brk-axis { position: relative; height: 14px; font-size: 10px; color: var(--text-2); margin-left: 130px; }
+  .brk-axis { position: relative; height: 14px; font-size: 10px; color: var(--text-2); margin-left: 100px; }
   .brk-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .brk-row.lt .brk-track { cursor: ew-resize; touch-action: none; }
+  .brk-handle { position: absolute; top: 2px; bottom: 2px; width: 6px; margin-left: -3px; border-radius: 3px; z-index: 3;
+    background: var(--net); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
+  .brk-handle span { position: absolute; top: 50%; left: 100%; transform: translate(4px, -50%); font-size: 11px; font-weight: 600;
+    color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; white-space: nowrap; }
+  #bracketChart.dragging .brk-zone:hover { outline: none; }
+  .brk-box { position: absolute; z-index: 20; min-width: 180px; font-size: 12px; line-height: 1.5; pointer-events: none;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+  .brk-box .h { font-weight: 600; }
+  #taxControls h2 { margin-top: 4px; }
+  #taxControls h3 { font-size: 12px; margin: 10px 0 2px; color: var(--text-2); font-weight: 600; }
+  #taxControls table { width: 100%; font-size: 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  #taxControls td { padding: 1px 2px; color: var(--text-2); }
+  #taxControls td:first-child { width: 3.5em; }
+  #taxControls tr.you td { color: var(--text); font-weight: 600; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  #taxControls .muted { font-size: 11px; }
+  #taxControls .side-fold + .side-fold { margin-top: 14px; }
+  #taxControls .fold-head { cursor: pointer; user-select: none; }
+  #taxControls .chev { display: inline-block; width: 1em; color: var(--text-2); font-size: 11px; transition: transform .15s; }
+  #taxControls .side-fold.open .chev { transform: rotate(90deg); }
+  #taxControls .fold-now { font-size: 12px; margin-top: 2px; }
+  #taxControls .fold-now b { color: var(--text); }
+  #taxControls .side-fold.open .fold-now, #taxControls .side-fold:not(.open) .fold-body { display: none; }
+  #gainRows tr.sell td { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  #gainRows tr.sell td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .harvest-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+  .harvest-grid h3 { font-size: 14px; margin: 4px 0 6px; }
+  .inv-table td .sub-acct { display: block; font-size: 11px; color: var(--text-2); }
   .brk-legend { font-size: 12px; color: var(--text-2); display: flex; gap: 14px; flex-wrap: wrap; }
   .brk-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   .scroll-x { overflow-x: auto; }
@@ -295,6 +327,7 @@
       <label class="check"><input id="hideInvestments" type="checkbox" checked> Investments</label>
     </div>
     </div>
+    <div id="taxControls" hidden></div>
     <div id="investControls" hidden>
       <h2>Holdings</h2>
       <div class="field">Hide
@@ -495,11 +528,16 @@ Settings
     <div id="invTiles" class="inv-tiles"></div>
 
     <section class="card">
-      <div class="chart-head"><h2>Your investments vs the S&amp;P 500 <span class="info" tabindex="0" data-tip="How today's holdings would have grown if you'd held them the whole time, next to the S&amp;P 500, both starting at 0% on the first day shown.
+      <div class="chart-head"><h2>Your investments vs the S&amp;P 500 <span class="info" tabindex="0" data-tip="Shows
+• How today's holdings would have grown if you'd held them the whole time
+• The S&amp;P 500 alongside, both starting at 0%
 
-It's price growth only, so it shows how your picks did, not your deposits or trades. Dividends aren't counted on either line.
+Not counted
+• Deposits and trades: it's price growth only
+• Dividends, on either line
 
-401(k) target-date funds with no public ticker use Vanguard's matching public fund as a stand-in.">ⓘ</span></h2>
+Note
+• 401(k) funds with no public ticker use Vanguard's matching public fund">ⓘ</span></h2>
         <div class="seg" id="perfRange">
           <button data-range="1m">1M</button><button data-range="3m">3M</button><button data-range="6m">6M</button>
           <button data-range="ytd">YTD</button><button data-range="1y" class="on">1Y</button><button data-range="2y">2Y</button>
@@ -510,11 +548,13 @@ It's price growth only, so it shows how your picks did, not your deposits or tra
     </section>
 
     <section class="card">
-      <div class="chart-head"><h2>Holdings <span id="holdingsSummary" class="muted"></span></h2>
+      <div class="chart-head"><h2>Holdings <span class="info" tabindex="0" data-tip="Columns
+• Growth: value minus basis
+• Basis: what you paid; for RSUs, their value on the vest day
+• Short term: held a year or less, taxed like pay
+• Long term: held over a year, taxed at the lower gains rate
+• vs S&amp;P 500: shares bought in the last 2 years vs the same money in the S&amp;P 500">ⓘ</span> <span id="holdingsSummary" class="muted"></span></h2>
         <div class="seg" id="holdingsScope"><button data-scope="all" class="on">All accounts</button><button data-scope="taxable">Taxable only</button></div></div>
-      <p class="muted">Growth is value minus basis: what you paid, or for RSUs, their value on the day they vested (already taxed as pay, so only growth after that is a capital gain). Short term means held a year or less, taxed like pay;
-        long term is taxed at the lower capital gains rate. "vs S&amp;P 500" is how shares bought in the last 2 years did against
-        the same money put in the S&amp;P 500 on the same days.</p>
       <div class="scroll-x"><table class="inv-table">
         <thead><tr id="holdingsHead"></tr></thead>
         <tbody id="holdingsRows"></tbody>
@@ -551,61 +591,86 @@ It's price growth only, so it shows how your picks did, not your deposits or tra
   </div>
 
   <div id="taxPage" class="page" hidden>
-    <div class="muted" style="margin-bottom:10px">Where you live, filing status, income and deductions are in <a href="#settings/taxes">Settings › Taxes</a>. <span id="taxProfileSummary"></span></div>
-    <div id="eoyTiles" class="inv-tiles" style="margin-bottom:16px"></div>
-    <section class="card">
-      <h2>Tax return estimate <span id="returnSummary" class="muted"></span></h2>
-      <div id="returnTiles" class="inv-tiles"></div>
-      <div id="returnNote" class="note"></div>
-    </section>
+    <div id="eoyTiles" class="inv-tiles"></div>
+    <div id="returnTiles" class="inv-tiles"></div>
 
     <section class="card">
-      <h2>Harvest gains this year <span id="gainsSummary" class="muted"></span></h2>
-      <p class="muted">In a low-income year, long-term gains can be taxed at 0% federal (15% above that). Selling shares at a gain and buying them
-        right back resets their basis higher, so the gain is never taxed at your usual rate later. There's no wash-sale rule for gains.
-        Losses are worth more in a high-income year, so hold off harvesting those until then.</p>
+      <h2>Harvest <span class="info" tabindex="0" data-tip="Why
+• Long-term gains are taxed at 0% federal up to a limit, 15% above it
+• Sell at a gain and buy right back: your basis resets higher, so less tax later
+• No wash-sale rule for gains
+
+Tips
+• Losses save more in a high-income year, so harvest those then
+• The sell list picks long-term shares with the most gain per dollar first
+• Ask your broker to sell those specific lots (oldest or lowest basis)
+
+Chart
+• Federal taxable income, after deductions
+• Long-term gains sit on top of pay and short-term gains
+• Hover a bracket to see your income and tax in it
+• Bars: blue is pay, vests and short-term gains; green is long-term gains; striped is the gain you plan
+
+Note
+• Uses 2026 brackets; New York's extra tax on incomes over $107,650 isn't included">ⓘ</span></h2>
       <div id="bracketChart" class="brk"></div>
-      <div id="gainsTiles" class="inv-tiles" style="margin-bottom:10px"></div>
       <div class="inline-form"><label>Long-term gain to realize $ <input id="gainTarget" type="number" step="1000"></label>
         <span id="gainPresets"></span></div>
       <div id="gainTax" class="inv-tiles" style="margin-bottom:10px"></div>
-      <div class="scroll-x"><table class="inv-table">
-        <thead><tr><th>Sell</th><th>Account</th><th class="num">Shares</th><th class="num">Proceeds</th><th class="num">Basis</th><th class="num">Gain</th></tr></thead>
-        <tbody id="gainRows"></tbody>
-      </table></div>
-      <div id="gainNote" class="note"></div>
+      <div class="harvest-grid">
+        <div>
+          <h3>Gains to take <span id="gainsSummary" class="muted"></span></h3>
+          <div class="scroll-x"><table class="inv-table">
+            <thead><tr><th>Holding</th><th class="num">Gain</th><th class="num">Sell shares</th><th class="num">Gain taken</th></tr></thead>
+            <tbody id="gainRows"></tbody>
+          </table></div>
+        </div>
+        <div>
+          <h3>Losses to take <span class="info" tabindex="0" data-tip="Shows
+• Taxable holdings worth less than you paid
+
+Why
+• Selling books a loss that cancels gains
+• Up to $3,000 a year also comes off your pay; the rest carries forward
+
+Watch out
+• Buying the same thing within 30 days before or after (in any account, IRA or 401(k) too) is a wash sale: the loss doesn't count yet">ⓘ</span> <span id="harvestSummary" class="muted"></span></h3>
+          <div class="scroll-x"><table class="inv-table">
+            <thead><tr><th>Holding</th><th class="num">Loss</th><th class="num">Tax saved</th><th>Wash sale</th></tr></thead>
+            <tbody id="harvestRows"></tbody>
+          </table></div>
+        </div>
+      </div>
     </section>
 
-      <section class="card">
-        <h2>Tax-loss harvesting <span id="harvestSummary" class="muted"></span></h2>
-        <p class="muted">Holdings in taxable accounts worth less than their basis. Selling them books a loss that cancels out gains, and up to
-          $3,000 a year of pay; the rest carries forward. Buying the same thing back within 30 days before or after, in any account
-          (an IRA or 401(k) too), is a wash sale and the loss doesn't count yet.</p>
-        <div class="inline-form"><label>Show losses of at least $ <input id="harvestMin" type="number" step="50" value="100"></label></div>
-        <div class="scroll-x"><table class="inv-table"><thead><tr>
-          <th class="static">Holding</th><th class="static num">Value</th><th class="static num">Basis</th><th class="static num">Loss</th><th class="static num">Tax saved</th><th class="static">Wash-sale check</th>
-        </tr></thead><tbody id="harvestRows"></tbody></table></div>
-      </section>
-
-      <section class="card">
-        <h2>Going long term soon</h2>
-        <p class="muted">Shares at a gain that turn long term in the next 90 days. Waiting until the date shown taxes the gain at the
-          long-term rate instead of the short-term one.</p>
-        <div class="scroll-x"><table class="inv-table"><thead><tr>
-          <th class="static">Holding</th><th class="static">Bought</th><th class="static">Long term on</th><th class="static num">Days left</th><th class="static num">Gain</th><th class="static num">Saved by waiting</th>
-        </tr></thead><tbody id="soonRows"></tbody></table></div>
-      </section>
-
     <section class="card">
-      <div class="chart-head"><h2>Realized gains <span id="realizedSummary" class="muted"></span></h2>
+      <div class="chart-head"><h2>Realized gains <span class="info" tabindex="0" data-tip="Shows
+• Sales in taxable accounts
+
+How it's counted
+• Short- and long-term gains and losses net out like the IRS does
+• Up to $3,000 of a net loss comes off your pay
+
+Not counted
+• Sales with unknown cost (bought before the 2-year history); they're listed only">ⓘ</span> <span id="realizedSummary" class="muted"></span></h2>
         <select id="realizedYear"></select></div>
-      <p class="muted">Sales in taxable accounts. Short- and long-term gains and losses net out the way the IRS does it, and up to
-        $3,000 of a net loss comes off your pay. Sales whose cost isn't known (shares bought before the 2-year history) are listed but not counted.</p>
       <div id="realizedTiles" class="inv-tiles" style="margin-bottom:10px"></div>
       <div class="scroll-x"><table class="inv-table"><thead><tr>
         <th class="static">Date</th><th class="static">Sold</th><th class="static">Account</th><th class="static num">Shares</th><th class="static num">Proceeds</th><th class="static num">Basis</th><th class="static num">Gain</th><th class="static">Term</th><th class="static"></th>
       </tr></thead><tbody id="realizedRows"></tbody></table></div>
     </section>
+
+      <section class="card">
+        <h2>Going long term soon <span class="info" tabindex="0" data-tip="Shows
+• Shares at a gain that turn long term in the next 90 days
+
+Tip
+• Wait until the date shown to pay the lower long-term rate">ⓘ</span></h2>
+        <div class="scroll-x"><table class="inv-table"><thead><tr>
+          <th class="static">Holding</th><th class="static">Bought</th><th class="static">Long term on</th><th class="static num">Days left</th><th class="static num">Gain</th><th class="static num">Saved by waiting</th>
+        </tr></thead><tbody id="soonRows"></tbody></table></div>
+      </section>
+
 
   </div>
 
@@ -628,6 +693,8 @@ It's price growth only, so it shows how your picks did, not your deposits or tra
         </select></label>
         <label>Filing status <select id="taxStatus"><option value="single">Single</option><option value="mfj">Married filing jointly</option></select></label>
         <label>Salary $ a year <input id="taxSalary" type="number" step="1000"></label>
+        <label>Paid <select id="payFrequency"><option value="weekly">Weekly</option><option value="biweekly">Every two weeks</option><option value="semimonthly">Twice a month (15th and last day)</option><option value="monthly">Monthly</option></select></label>
+        <label>Paycheck withholding % <input id="taxWithholdPct" type="number" step="0.1" title="Federal, state and city income tax withheld, as a share of pre-tax pay. Leave empty for the standard payroll tables."></label>
         <label>Income this year, before gains $ <input id="taxIncome" type="number" step="1000" title="Leave empty to use the estimate"></label>
       </div>
       <div id="incomeNote" class="muted" style="font-size:12px"></div>
@@ -637,6 +704,8 @@ It's price growth only, so it shows how your picks did, not your deposits or tra
         <span id="deductionNote" class="muted" style="font-size:12px"></span>
       </div>
       <div class="inline-form">
+        <label>Loss carried over, short term $ <input id="taxCarryST" type="number" step="100" title="From last year's return: the Capital Loss Carryover Worksheet in the Schedule D instructions (a positive number)"></label>
+        <label>Loss carried over, long term $ <input id="taxCarryLT" type="number" step="100" title="From last year's return: the Capital Loss Carryover Worksheet in the Schedule D instructions (a positive number)"></label>
         <label>Federal withheld so far $ <input id="taxWithheldFed" type="number" step="100" title="Year to date, from your last pay stub plus your stock plan's vest statements"></label>
         <label>State withheld so far $ <input id="taxWithheldState" type="number" step="100"></label>
         <label>City withheld so far $ <input id="taxWithheldCity" type="number" step="100"></label>
