@@ -854,7 +854,7 @@ for (const id of ["search", "category", "kind", "min", "max", ...Object.keys(HID
 $("tableSearch").oninput = () => renderTable(filtered());
 $("exportCsv").onclick = exportCsv;
 // Previous / Next, above and below the table. From the bottom ones, scroll back up to the top of the table.
-for (const button of document.querySelectorAll("[data-page]")) button.onclick = () => {
+for (const button of document.querySelectorAll(".pager [data-page]")) button.onclick = () => {
   page += +button.dataset.page;
   renderTable(filtered());
   if (button.closest(".bottom")) $("tableSearch").scrollIntoView({ behavior: "smooth", block: "center" });
