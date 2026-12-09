@@ -3,6 +3,19 @@
 A personal budgeting app that runs on your own PC. It pulls your transactions from Plaid
 into a local SQLite file (`budget.db`) and shows them in a filterable table with charts.
 
+- **Cash flow**: spending, income and net by month, net worth, cumulative savings, spending by category,
+  and every transaction (with month over month and recurring charges tabs)
+- **Investments**: holdings across brokerages, RSUs and 401(k)s, growth against basis, tax lots and
+  short/long-term gains, and how your holdings did next to the S&P 500
+- **Tax planning**: this year's income and refund estimate, a bracket chart for planning gains,
+  gain and loss harvesting with wash-sale checks, and realized gains
+
+The screenshots below use made-up demo data (see [Try it with demo data](#try-it-with-demo-data)).
+
+![Cash flow](docs/screenshots/cash-flow.png)
+![Investments](docs/screenshots/investments.png)
+![Tax planning](docs/screenshots/tax-planning.png)
+
 ## Setup (once)
 
 1. Copy `.env.example` to `.env` and paste in your Plaid `client_id` and your sandbox and production secrets
@@ -24,6 +37,18 @@ Open http://localhost:8000, click **Connect a bank**, and pick a bank.
 In sandbox, use any bank with username `user_good` and password `pass_good`.
 When that works, switch `.env` to `PLAID_ENV=production`,
 restart, and connect your real banks.
+
+## Try it with demo data
+
+`demo/make_demo_db.py` writes `demo/demo.db`: a made-up person's checking, savings, credit card, brokerage,
+RSUs and 401(k). Accounts, merchants and amounts are invented; stock prices are real (Yahoo Finance).
+It has no bank logins, so nothing syncs:
+
+```
+.venv\Scripts\python demo\make_demo_db.py
+set BUDGET_DB=demo\demo.db
+.venv\Scripts\python -m uvicorn app:app --port 8002
+```
 
 ## How syncing works
 
