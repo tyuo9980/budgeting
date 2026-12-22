@@ -112,6 +112,11 @@ def _qty(t):
     return q
 
 
+def _expired_option(t):
+    """An option contract that expired, e.g. Robinhood's "expiration of 1 MU call ... - OPTIONEXPI"."""
+    return bool(OPTION.match(t.get("merchant") or "")) and "expir" in (t.get("name") or "").lower()
+
+
 def _vest_cost(t, vests):
     """For shares that arrived from a stock vest: (vest date, per-share price), else None.
     Vests move into a brokerage a few days later, net of shares sold for tax."""
@@ -171,9 +176,10 @@ def build_positions(key, holdings, events, vests, window_start):
         if raw["type"] == "buy":
             cost = raw["amount"] / q if (raw.get("amount") or 0) > 0 else raw.get("price") or None
             queues[acct].append({"acquired": day, "date_known": True, "qty": q, "cost": {"per_share": cost}, "old": False})
-        elif raw["type"] == "sell":
+        elif raw["type"] == "sell" or (q < 0 and _expired_option(e)):
+            # An option that expires worthless comes through as a transfer out; for tax it's a sale for $0.
             pieces, missing = _take(queues[acct], -q)
-            proceeds = -raw["amount"] if (raw.get("amount") or 0) < 0 else -q * (raw.get("price") or 0)
+            proceeds = 0.0 if raw["type"] != "sell" else -raw["amount"] if (raw.get("amount") or 0) < 0 else -q * (raw.get("price") or 0)
             sales.append({"date": e["date"], "label": key, "account_id": acct, "qty": -q, "proceeds": proceeds,
                           "pieces": pieces, "missing": missing})
         elif q < 0:  # moved out
